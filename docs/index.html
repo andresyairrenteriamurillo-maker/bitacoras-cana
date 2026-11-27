@@ -215,18 +215,34 @@
   .form-nuevo { display: grid; grid-template-columns: 1fr 2fr auto; gap: 10px; align-items: end; margin-bottom: 16px; }
   @media (max-width: 700px) { .form-nuevo { grid-template-columns: 1fr; } .stats { grid-template-columns: 1fr 1fr 1fr; } .stat b { font-size: 22px; } }
 
+  /* ---------- Comentarios ---------- */
+  .coms { grid-column: 1 / -1; display: grid; gap: 6px; }
+  .com {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    background: #f3f7e2; border-left: 3px solid var(--cana); border-radius: 8px; padding: 7px 10px; font-size: 13.5px;
+  }
+  .com b { color: var(--verde-oscuro); }
+  .com small { color: var(--suave); white-space: nowrap; }
+  .com-x { border: 0; background: transparent; color: var(--rojo); cursor: pointer; font-size: 14px; padding: 0 2px; }
+  .com-form { display: flex; gap: 6px; }
+  .com-form input { flex: 1; min-width: 0; padding: 7px 10px; border: 1.5px solid var(--borde); border-radius: 8px; font-size: 14px; }
+  .foto .nc { position: absolute; top: 6px; left: 6px; background: #fff; color: var(--verde-oscuro); font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+  .vcoms { max-width: 640px; margin: 10px auto 0; text-align: left; }
+  .vcoms .com { background: rgba(255,255,255,0.94); }
+
   /* ---------- Visor ---------- */
   .visor {
     position: fixed; inset: 0; background: rgba(10, 25, 14, 0.92); z-index: 50;
-    display: grid; place-items: center; padding: 20px;
+    display: grid; place-items: center; padding: 20px; overflow-y: auto;
   }
-  .visor img { max-width: 100%; max-height: 82vh; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+  .visor > div { text-align: center; max-width: 100%; }
+  .visor img { max-width: 100%; max-height: 68vh; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
   .visor .pie { color: #fff; text-align: center; margin-top: 10px; font-size: 14px; }
-  .visor button {
+  .visor > button {
     position: fixed; background: rgba(255,255,255,0.15); color: #fff; border: 0; width: 46px; height: 46px;
     border-radius: 50%; font-size: 22px; cursor: pointer;
   }
-  .visor button:hover { background: rgba(255,255,255,0.3); }
+  .visor > button:hover { background: rgba(255,255,255,0.3); }
   .visor .cerrar { top: 16px; right: 16px; }
   .visor .ant { left: 14px; top: 50%; }
   .visor .sig { right: 14px; top: 50%; }
@@ -432,6 +448,7 @@
   <div>
     <img id="vImg" alt="" />
     <div class="pie" id="vPie"></div>
+    <div class="vcoms" id="vComs"></div>
   </div>
   <button class="cerrar" id="vCerrar" type="button" aria-label="Cerrar">✕</button>
   <button class="ant" id="vAnt" type="button" aria-label="Anterior">‹</button>
@@ -535,7 +552,12 @@
     ["vLogin", "vEst", "vDoc"].forEach((id) => ($(id).hidden = id !== v));
     window.scrollTo(0, 0);
   }
-  function salir() { guardarSesion(null); mostrar("vLogin"); }
+  function salir() {
+    guardarSesion(null);
+    ["eBit", "eFot", "detBit", "detFot", "dEsts", "vComs"].forEach((id) => ($(id).innerHTML = ""));
+    $("visor").hidden = true;
+    mostrar("vLogin");
+  }
   $("eSalir").onclick = salir;
   $("dSalir").onclick = salir;
 
@@ -558,7 +580,36 @@
   $("fDoc").onsubmit = (e) => { e.preventDefault(); enviarLogin($("fDoc"), $("mDoc"), "/api/login/docente", { usuario: $("inUsu").value, clave: $("inClave").value }); };
 
   // ---------- Pintar archivos ----------
+  const esDocente = () => sesion?.rol === "docente";
+  function comentariosHTML(a) {
+    const lista = (a.comentarios || []).map((c) => `<div class="com">
+        <div><b>💬 Docente:</b> ${esc(c.texto)} <small>· ${fecha(c.creado)}</small></div>
+        ${esDocente() ? `<button class="com-x" data-cid="${c.id}" type="button" title="Borrar comentario">✕</button>` : ""}
+      </div>`).join("");
+    const form = esDocente() ? `<form class="com-form" data-aid="${a.id}">
+        <input class="com-in" maxlength="2000" placeholder="Escribe un comentario para el estudiante…" />
+        <button class="btn mini" type="submit">Comentar</button></form>` : "";
+    return lista || form ? `<div class="coms">${lista}${form}</div>` : "";
+  }
+  function conectarComentarios(cont, recargar) {
+    cont.querySelectorAll(".com-form").forEach((f) => (f.onsubmit = async (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const inp = f.querySelector("input"); const texto = inp.value.trim();
+      if (!texto) return;
+      const b = f.querySelector("button"); b.disabled = true;
+      try { await api(`/api/archivos/${f.dataset.aid}/comentarios`, { method: "POST", body: { texto } }); aviso("💬 Comentario guardado", 2000); await recargar(); }
+      catch (err) { aviso("⚠️ " + err.message, 5000); b.disabled = false; }
+    }));
+    cont.querySelectorAll(".com-x").forEach((b) => (b.onclick = async (e) => {
+      e.stopPropagation();
+      if (!confirm("¿Borrar este comentario?")) return;
+      try { await api("/api/comentarios/" + b.dataset.cid, { method: "DELETE" }); await recargar(); }
+      catch (err) { aviso("⚠️ " + err.message, 5000); }
+    }));
+  }
+
   let fotosVisor = [];
+  let recargarVisor = null;
   function pintarBitacoras(cont, lista, puedeBorrar, alBorrar) {
     if (!lista.length) {
       cont.innerHTML = `<div class="vacio"><span class="ico">🗒️</span>Todavía no hay bitácoras.</div>`;
@@ -573,9 +624,11 @@
         <div class="acc">
           <a class="btn mini claro" href="${esc(a.url)}" target="_blank" rel="noopener">Abrir</a>
           ${puedeBorrar ? `<button class="btn mini peligro" data-id="${a.id}" type="button">Borrar</button>` : ""}
-        </div></div>`;
+        </div>
+        ${comentariosHTML(a)}</div>`;
     }).join("");
     cont.querySelectorAll("button[data-id]").forEach((b) => (b.onclick = () => borrar(b.dataset.id, lista.find((x) => x.id == b.dataset.id)?.nombre, alBorrar)));
+    conectarComentarios(cont, alBorrar);
   }
   function pintarFotos(cont, lista, puedeBorrar, alBorrar) {
     if (!lista.length) {
@@ -584,12 +637,13 @@
     }
     cont.innerHTML = lista.map((a, i) => `<div class="foto" data-i="${i}">
         <img src="${esc(a.miniatura)}" alt="${esc(a.nombre)}" loading="lazy" />
+        ${(a.comentarios || []).length ? `<span class="nc" title="Comentarios de la docente">💬 ${a.comentarios.length}</span>` : ""}
         <div class="fecha">${fecha(a.creado)}</div>
         ${puedeBorrar ? `<button class="borrar" data-id="${a.id}" type="button" title="Borrar foto">🗑</button>` : ""}
       </div>`).join("");
     cont.querySelectorAll(".foto").forEach((f) => (f.onclick = (e) => {
       if (e.target.closest(".borrar")) return;
-      abrirVisor(lista, +f.dataset.i);
+      abrirVisor(lista, +f.dataset.i, alBorrar);
     }));
     cont.querySelectorAll(".borrar").forEach((b) => (b.onclick = () => borrar(b.dataset.id, "esta foto", alBorrar)));
   }
@@ -601,12 +655,19 @@
 
   // ---------- Visor de fotos ----------
   let iVisor = 0;
-  function abrirVisor(lista, i) { fotosVisor = lista; iVisor = i; pintarVisor(); $("visor").hidden = false; }
+  function abrirVisor(lista, i, recargar) { fotosVisor = lista; iVisor = i; recargarVisor = recargar; pintarVisor(); $("visor").hidden = false; }
   function pintarVisor() {
     const a = fotosVisor[iVisor];
+    if (!a) { $("visor").hidden = true; return; }
     $("vImg").src = a.url; $("vImg").alt = a.nombre;
     $("vPie").textContent = `${a.nombre} · ${fecha(a.creado)}  (${iVisor + 1} de ${fotosVisor.length})`;
     $("vAnt").hidden = $("vSig").hidden = fotosVisor.length < 2;
+    $("vComs").innerHTML = comentariosHTML(a);
+    conectarComentarios($("vComs"), async () => {
+      const id = a.id;
+      const d = recargarVisor ? await recargarVisor() : null;
+      if (d && d.fotos) { fotosVisor = d.fotos; iVisor = Math.max(0, fotosVisor.findIndex((x) => x.id === id)); pintarVisor(); }
+    });
   }
   const moverVisor = (d) => { iVisor = (iVisor + d + fotosVisor.length) % fotosVisor.length; pintarVisor(); };
   $("vCerrar").onclick = () => ($("visor").hidden = true);
@@ -614,7 +675,7 @@
   $("vSig").onclick = () => moverVisor(1);
   $("visor").onclick = (e) => { if (e.target === $("visor")) $("visor").hidden = true; };
   document.addEventListener("keydown", (e) => {
-    if ($("visor").hidden) return;
+    if ($("visor").hidden || e.target.closest?.("input")) return;
     if (e.key === "Escape") $("visor").hidden = true;
     if (e.key === "ArrowLeft") moverVisor(-1);
     if (e.key === "ArrowRight") moverVisor(1);
@@ -626,6 +687,7 @@
       const d = await api("/api/archivos");
       pintarBitacoras($("eBit"), d.bitacoras, true, cargarEstudiante);
       pintarFotos($("eFot"), d.fotos, true, cargarEstudiante);
+      return d;
     } catch (e) { if (sesion) aviso("⚠️ " + e.message, 5000); }
   }
 
@@ -717,6 +779,7 @@
       $("detFotN").textContent = d.fotos.length === 1 ? "1 foto" : `${d.fotos.length} fotos`;
       pintarBitacoras($("detBit"), d.bitacoras, true, cargarDetalle);
       pintarFotos($("detFot"), d.fotos, true, cargarDetalle);
+      return d;
     } catch (e) { if (sesion) aviso("⚠️ " + e.message, 5000); }
   }
   $("dVolver").onclick = () => { $("dDetalle").hidden = true; $("dLista").hidden = false; cargarDocente(); };

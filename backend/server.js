@@ -368,63 +368,51 @@ app.delete(
   })
 );
 
-// ---------- Galería por grados ----------
-// Cada grado entra con un código. Solo ve y sube sus fotos. La docente ve y administra todo.
-const CARPETA_GRADOS = "galeria-grados";
-const limpiarCodigo = (c) => String(c || "").trim().toUpperCase().replace(/\s+/g, "");
-function codigoNuevo(nombre) {
-  const base = nombreSeguro(nombre).toUpperCase().replace(/_/g, "").slice(0, 8) || "GRADO";
-  return `${base}-${crypto.randomInt(1000, 10000)}`;
+// ---------- Galería pública de grados (graduación) ----------
+// Cualquiera ve y sube fotos indicando su nombre. Solo la docente puede borrar.
+const CARPETA_GALERIA = "galeria-grados-2026";
+const subidasPorIp = new Map();
+function limiteSubidas(req, res, next) {
+  const ahora = Date.now();
+  let r = subidasPorIp.get(req.ip);
+  if (!r || r.desde < ahora - 60 * 60e3) r = { n: 0, desde: ahora };
+  r.n++;
+  subidasPorIp.set(req.ip, r);
+  if (r.n > 60) return res.status(429).json({ mensaje: "Subiste muchas fotos seguidas. Espera un rato e intenta de nuevo." });
+  next();
 }
-
-async function fotosDeGrado(gradoId) {
-  const { rows } = await pool.query("SELECT * FROM fotos_grado WHERE grado_id = $1 ORDER BY creado DESC", [gradoId]);
-  return rows.map((r) => ({ ...aJSON({ ...r, tipo: "foto", resource_type: "image" }), descripcion: r.descripcion || "" }));
-}
-
-app.post(
-  "/api/grados/login",
-  envolver(async (req, res) => {
-    if (bloqueado(req.ip)) return res.status(429).json({ mensaje: "Demasiados intentos. Espera 15 minutos." });
-    const codigo = limpiarCodigo(req.body.codigo);
-    if (!codigo) return res.status(400).json({ mensaje: "Escribe el código del grado." });
-    const { rows } = await pool.query("SELECT id, nombre FROM grados WHERE codigo = $1", [codigo]);
-    if (!rows.length) {
-      registrarFallo(req.ip);
-      return res.status(401).json({ mensaje: "Ese código no existe. Pídeselo a tu docente." });
-    }
-    res.json({ token: firmar({ rol: "grado", grado: rows[0].id }), rol: "grado", grado: rows[0].id, nombre: rows[0].nombre });
-  })
-);
+const fotoGaleria = (r) => {
+  const a = { ...r, tipo: "foto", resource_type: "image" };
+  return {
+    ...aJSON(a),
+    vista: urlFirmada(a, { format: "jpg", transformation: [{ width: 640, crop: "limit", quality: "auto" }] }),
+    autor: r.autor,
+    descripcion: r.descripcion || "",
+  };
+};
 
 app.get(
-  "/api/grados/fotos",
-  auth(["grado", "docente"]),
+  "/api/galeria",
   envolver(async (req, res) => {
-    const gradoId = req.user.rol === "grado" ? req.user.grado : parseInt(req.query.grado, 10);
-    if (!gradoId) return res.status(400).json({ mensaje: "Falta el grado." });
-    const g = await pool.query("SELECT id, nombre FROM grados WHERE id = $1", [gradoId]);
-    if (!g.rows.length) return res.status(404).json({ mensaje: "Ese grado ya no existe." });
-    res.json({ grado: g.rows[0], fotos: await fotosDeGrado(gradoId) });
+    const { rows } = await pool.query("SELECT * FROM galeria_fotos ORDER BY creado DESC LIMIT 1000");
+    res.json({ fotos: rows.map(fotoGaleria) });
   })
 );
 
 app.post(
-  "/api/grados/fotos",
-  auth(["grado", "docente"]),
+  "/api/galeria",
+  limiteSubidas,
   upload.single("archivo"),
   envolver(async (req, res) => {
-    const gradoId = req.user.rol === "grado" ? req.user.grado : parseInt(req.body.grado, 10);
-    if (!gradoId) return res.status(400).json({ mensaje: "Falta el grado." });
-    if (!req.file) return res.status(400).json({ mensaje: "No llegó ningún archivo." });
-    const g = await pool.query("SELECT id FROM grados WHERE id = $1", [gradoId]);
-    if (!g.rows.length) return res.status(404).json({ mensaje: "Ese grado ya no existe." });
+    const autor = String(req.body.autor || "").trim().replace(/\s+/g, " ").slice(0, 60);
+    if (autor.length < 2) return res.status(400).json({ mensaje: "Escribe tu nombre para saber quién sube la foto." });
+    if (!req.file) return res.status(400).json({ mensaje: "No llegó ninguna foto." });
     const nombre = nombreUtf8(req.file);
     if (!EXT_FOTOS.includes(extDe(nombre))) {
       return res.status(400).json({ mensaje: "Solo se aceptan imágenes (JPG, PNG, WEBP, HEIC)." });
     }
     const r = await subirACloudinary(req.file.buffer, {
-      folder: `${CARPETA_GRADOS}/${gradoId}`,
+      folder: CARPETA_GALERIA,
       public_id: `${nombreSeguro(nombre)}_${crypto.randomBytes(4).toString("hex")}`,
       resource_type: "image",
       type: "authenticated",
@@ -432,87 +420,26 @@ app.post(
     });
     const descripcion = String(req.body.descripcion || "").trim().slice(0, 300);
     await pool.query(
-      `INSERT INTO fotos_grado (grado_id, nombre, descripcion, public_id, formato, bytes) VALUES ($1,$2,$3,$4,$5,$6)`,
-      [gradoId, nombre, descripcion, r.public_id, (r.format || extDe(nombre)).toLowerCase(), r.bytes || req.file.size]
+      "INSERT INTO galeria_fotos (autor, descripcion, nombre, public_id, formato, bytes) VALUES ($1,$2,$3,$4,$5,$6)",
+      [autor, descripcion, nombre, r.public_id, (r.format || extDe(nombre)).toLowerCase(), r.bytes || req.file.size]
     );
     res.json({ ok: true });
   })
 );
 
 app.delete(
-  "/api/grados/fotos/:id",
-  auth(["grado", "docente"]),
+  "/api/galeria/:id",
+  auth(["docente"]),
   envolver(async (req, res) => {
     const id = parseInt(req.params.id, 10) || 0;
-    const { rows } = await pool.query("SELECT * FROM fotos_grado WHERE id = $1", [id]);
-    const f = rows[0];
-    if (!f || (req.user.rol === "grado" && f.grado_id !== req.user.grado)) {
-      return res.status(404).json({ mensaje: "Esa foto no existe." });
-    }
+    const { rows } = await pool.query("SELECT * FROM galeria_fotos WHERE id = $1", [id]);
+    if (!rows.length) return res.status(404).json({ mensaje: "Esa foto no existe." });
     try {
-      await cloudinary.uploader.destroy(f.public_id, { resource_type: "image", type: "authenticated", invalidate: true });
+      await cloudinary.uploader.destroy(rows[0].public_id, { resource_type: "image", type: "authenticated", invalidate: true });
     } catch (e) {
-      console.error("No se pudo borrar en Cloudinary:", f.public_id, e.message);
+      console.error("No se pudo borrar en Cloudinary:", rows[0].public_id, e.message);
     }
-    await pool.query("DELETE FROM fotos_grado WHERE id = $1", [id]);
-    res.json({ ok: true });
-  })
-);
-
-app.get(
-  "/api/grados",
-  auth(["docente"]),
-  envolver(async (req, res) => {
-    const { rows } = await pool.query(`
-      SELECT g.id, g.nombre, g.codigo, COUNT(f.id)::int AS fotos, MAX(f.creado) AS ultimo
-      FROM grados g LEFT JOIN fotos_grado f ON f.grado_id = g.id
-      GROUP BY g.id ORDER BY g.orden, g.nombre`);
-    res.json({ grados: rows });
-  })
-);
-
-app.post(
-  "/api/grados",
-  auth(["docente"]),
-  envolver(async (req, res) => {
-    const nombre = String(req.body.nombre || "").trim().replace(/\s+/g, " ").slice(0, 40);
-    if (nombre.length < 1) return res.status(400).json({ mensaje: "Escribe el nombre del grado." });
-    const codigo = limpiarCodigo(req.body.codigo) || codigoNuevo(nombre);
-    if (codigo.length < 4) return res.status(400).json({ mensaje: "El código debe tener al menos 4 caracteres." });
-    const r = await pool.query(
-      `INSERT INTO grados (nombre, codigo, orden) VALUES ($1,$2,(SELECT COALESCE(MAX(orden),0)+1 FROM grados))
-       ON CONFLICT (codigo) DO NOTHING RETURNING *`,
-      [nombre, codigo]
-    );
-    if (!r.rows.length) return res.status(409).json({ mensaje: "Ese código ya lo usa otro grado." });
-    res.json({ ok: true, grado: r.rows[0] });
-  })
-);
-
-app.put(
-  "/api/grados/:id",
-  auth(["docente"]),
-  envolver(async (req, res) => {
-    const id = parseInt(req.params.id, 10) || 0;
-    const nombre = String(req.body.nombre || "").trim().replace(/\s+/g, " ").slice(0, 40);
-    const codigo = limpiarCodigo(req.body.codigo);
-    if (!nombre || codigo.length < 4) return res.status(400).json({ mensaje: "Escribe un nombre y un código de al menos 4 caracteres." });
-    const choque = await pool.query("SELECT 1 FROM grados WHERE codigo = $1 AND id <> $2", [codigo, id]);
-    if (choque.rows.length) return res.status(409).json({ mensaje: "Ese código ya lo usa otro grado." });
-    const r = await pool.query("UPDATE grados SET nombre = $1, codigo = $2 WHERE id = $3 RETURNING *", [nombre, codigo, id]);
-    if (!r.rows.length) return res.status(404).json({ mensaje: "Ese grado no existe." });
-    res.json({ ok: true, grado: r.rows[0] });
-  })
-);
-
-app.delete(
-  "/api/grados/:id",
-  auth(["docente"]),
-  envolver(async (req, res) => {
-    const id = parseInt(req.params.id, 10) || 0;
-    const n = await pool.query("SELECT COUNT(*)::int AS n FROM fotos_grado WHERE grado_id = $1", [id]);
-    if (n.rows[0].n) return res.status(409).json({ mensaje: "Primero borra las fotos de este grado." });
-    await pool.query("DELETE FROM grados WHERE id = $1", [id]);
+    await pool.query("DELETE FROM galeria_fotos WHERE id = $1", [id]);
     res.json({ ok: true });
   })
 );
@@ -553,37 +480,18 @@ async function iniciar() {
       creado TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS comentarios_archivo ON comentarios (archivo_id);
-    CREATE TABLE IF NOT EXISTS grados (
+    CREATE TABLE IF NOT EXISTS galeria_fotos (
       id SERIAL PRIMARY KEY,
-      nombre TEXT NOT NULL,
-      codigo TEXT NOT NULL UNIQUE,
-      orden INTEGER NOT NULL DEFAULT 0,
-      creado TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
-    CREATE TABLE IF NOT EXISTS fotos_grado (
-      id SERIAL PRIMARY KEY,
-      grado_id INTEGER NOT NULL REFERENCES grados(id) ON DELETE CASCADE,
-      nombre TEXT NOT NULL,
+      autor TEXT NOT NULL,
       descripcion TEXT,
+      nombre TEXT NOT NULL,
       public_id TEXT NOT NULL,
       formato TEXT,
       bytes INTEGER,
       creado TIMESTAMPTZ NOT NULL DEFAULT now()
     );
-    CREATE INDEX IF NOT EXISTS fotos_grado_grado ON fotos_grado (grado_id, creado DESC);
+    CREATE INDEX IF NOT EXISTS galeria_fotos_creado ON galeria_fotos (creado DESC);
   `);
-  // Grados iniciales (solo la primera vez): la docente ve los códigos en su panel y puede cambiarlos
-  const hay = await pool.query("SELECT COUNT(*)::int AS n FROM grados");
-  if (!hay.rows[0].n) {
-    const iniciales = ["Sexto", "Séptimo", "Octavo", "Noveno", "Décimo", "Once"];
-    for (let i = 0; i < iniciales.length; i++) {
-      await pool.query("INSERT INTO grados (nombre, codigo, orden) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [
-        iniciales[i],
-        codigoNuevo(iniciales[i]),
-        i + 1,
-      ]);
-    }
-  }
   for (const e of ESTUDIANTES) {
     await pool.query(
       "INSERT INTO estudiantes (documento, nombre) VALUES ($1,$2) ON CONFLICT (documento) DO NOTHING",

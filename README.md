@@ -39,14 +39,15 @@ docs/img/  → aquí van escudo.png y sena.png
 3. En este repositorio → **Settings → Pages** → Source: **Deploy from a branch** → rama `main`, carpeta **`/docs`** → Save.
 4. La página queda en **https://andresyairrenteriamurillo-maker.github.io/bitacoras-cana/**
 
-## Galería de los grados
+## Galería de Grados 2026 (Promoción Once)
 
-Página aparte, sin nada del SENA, que usa el mismo servidor, la misma base de datos y el mismo Cloudinary:
+Página pública, sin nada del SENA, que usa el mismo servidor, la misma base de datos y el mismo Cloudinary:
 **https://andresyairrenteriamurillo-maker.github.io/bitacoras-cana/grados/**
 
-- Cada grado entra con su **código** (pestaña "Soy de un grado"), sube fotos y solo ve las suyas.
-- La docente entra con el mismo usuario y clave, ve todos los grados con sus códigos, puede subir o borrar fotos, cambiar códigos, agregar grados y eliminar grados vacíos.
-- Vienen creados Sexto a Once con códigos al azar; se ven en el panel docente.
+- Cualquiera con el enlace ve la galería y puede subir fotos. No hay códigos ni ingreso.
+- Al subir se pide el nombre de quien sube; aparece debajo de cada foto ("📸 Profe Jair").
+- Abajo, en "Acceso docente", la docente entra con su usuario y clave solo para borrar fotos que no deban estar.
+- Límite: 60 fotos por hora desde un mismo equipo y 10 MB por foto.
 
 ## Uso
 

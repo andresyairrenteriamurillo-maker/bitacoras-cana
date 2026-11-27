@@ -91,6 +91,12 @@
     box-shadow: 0 3px 12px rgba(11, 31, 58, 0.07); cursor: zoom-in; position: relative;
   }
   .foto img { width: 100%; display: block; min-height: 120px; background: #eee7d6; }
+  .foto .play {
+    position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: 54px; height: 54px; border-radius: 50%;
+    background: rgba(11, 31, 58, 0.72); color: #fff; display: grid; place-items: center; font-size: 22px; padding-left: 4px; pointer-events: none;
+    border: 2px solid rgba(255,255,255,0.85);
+  }
+  .foto .dur { position: absolute; left: 8px; top: 8px; background: rgba(11, 31, 58, 0.78); color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 999px; pointer-events: none; }
   .foto .info { padding: 9px 12px 11px; font-size: 13px; }
   .foto .autor { font-weight: 700; color: var(--azul); }
   .foto .desc { color: var(--texto); margin-top: 2px; }
@@ -104,7 +110,7 @@
 
   .visor { position: fixed; inset: 0; background: rgba(6, 16, 30, 0.94); z-index: 50; display: grid; place-items: center; padding: 20px; }
   .visor > div { text-align: center; max-width: 100%; }
-  .visor img { max-width: 100%; max-height: 80vh; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+  .visor img, .visor video { max-width: 100%; max-height: 80vh; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); background: #000; }
   .visor .vpie { color: #fff; margin-top: 10px; font-size: 14.5px; }
   .visor .vpie b { color: var(--oro); }
   .visor > button { position: fixed; background: rgba(255,255,255,0.15); color: #fff; border: 0; width: 46px; height: 46px; border-radius: 50%; font-size: 22px; cursor: pointer; }
@@ -182,11 +188,11 @@
 
 <main>
   <section class="card">
-    <h2>📤 Comparte tus fotos de los grados</h2>
-    <p class="sub">Escribe tu nombre y elige las fotos. Aparecerán en la galería con tu nombre.</p>
+    <h2>📤 Comparte tus fotos y videos de los grados</h2>
+    <p class="sub">Escribe tu nombre y elige las fotos o videos. Aparecerán en la galería con tu nombre.</p>
     <div class="fila">
       <div>
-        <label class="campo" for="autor">¿Quién sube las fotos?</label>
+        <label class="campo" for="autor">¿Quién los sube?</label>
         <input class="txt" id="autor" maxlength="60" placeholder="Tu nombre (ej: Profe Jair, Ana Loaiza)" autocomplete="name" />
       </div>
       <div>
@@ -195,15 +201,15 @@
       </div>
     </div>
     <label class="zona" id="zona">
-      <input type="file" multiple accept="image/*" />
-      <div class="ico">📸</div>
-      <strong>Toca aquí o arrastra tus fotos</strong>
-      <small>Puedes subir varias a la vez · máx. 10 MB cada una</small>
+      <input type="file" multiple accept="image/*,video/*" />
+      <div class="ico">📸 🎥</div>
+      <strong>Toca aquí o arrastra tus fotos y videos</strong>
+      <small>Puedes subir varios a la vez · fotos hasta 10 MB · videos hasta 100 MB</small>
     </label>
     <div class="msg" id="msg"></div>
     <div class="progresos" id="prog"></div>
     <div class="barra-doc" id="barraDoc" hidden>
-      <span>👩‍🏫 Modo docente: puedes borrar fotos con 🗑.</span>
+      <span>👩‍🏫 Modo docente: puedes borrar fotos y videos con 🗑.</span>
       <button class="btn claro" id="salirDoc" type="button">Salir</button>
     </div>
   </section>
@@ -286,6 +292,7 @@
 <div class="visor" id="visor" hidden>
   <div>
     <img id="vImg" alt="" />
+    <video id="vVid" controls playsinline preload="metadata" hidden></video>
     <div class="vpie" id="vPie"></div>
   </div>
   <button class="cerrar" id="vCerrar" type="button" aria-label="Cerrar">✕</button>
@@ -296,7 +303,7 @@
 <div class="modal" id="modal" hidden>
   <form class="card" id="fDoc">
     <h2>Acceso docente</h2>
-    <p class="sub">Solo para borrar fotos que no deban estar en la galería.</p>
+    <p class="sub">Solo para borrar fotos o videos que no deban estar en la galería.</p>
     <label class="campo" for="inUsu">Usuario</label>
     <input class="txt" id="inUsu" autocomplete="username" required />
     <label class="campo" for="inClave" style="margin-top: 10px">Clave</label>
@@ -314,6 +321,10 @@
 (() => {
   const API = ((window.CONFIG || {}).API_URL || "").replace(/\/+$/, "");
   const MAX_MB = 10;
+  const MAX_VIDEO_MB = 100;
+  const EXT_VIDEO = /\.(mp4|mov|m4v|webm|3gp|avi|mkv)$/i;
+  const esVideo = (a) => (a.type || "").startsWith("video/") || EXT_VIDEO.test(a.name);
+  const mmss = (s) => { s = Math.round(s || 0); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fecha = (d) => new Date(d).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -341,41 +352,61 @@
   }
   function pintar() {
     $("barraDoc").hidden = !token;
-    $("conteo").textContent = fotos.length === 1 ? "1 foto" : `${fotos.length} fotos`;
-    if (!fotos.length) { $("gal").innerHTML = `<div class="vacio"><span class="ico">🎓</span>Todavía no hay fotos. ¡Sé el primero en compartir!</div>`; return; }
-    $("gal").innerHTML = fotos.map((f, i) => `<figure class="foto" data-i="${i}">
-        <img src="${esc(f.vista || f.miniatura)}" alt="${esc(f.descripcion || "Foto de " + f.autor)}" loading="lazy" />
+    const nv = fotos.filter((f) => f.tipo === "video").length, nf = fotos.length - nv;
+    $("conteo").textContent = [nf ? (nf === 1 ? "1 foto" : `${nf} fotos`) : "", nv ? (nv === 1 ? "1 video" : `${nv} videos`) : ""].filter(Boolean).join(" · ") || "0 fotos";
+    if (!fotos.length) { $("gal").innerHTML = `<div class="vacio"><span class="ico">🎓</span>Todavía no hay fotos ni videos. ¡Sé el primero en compartir!</div>`; return; }
+    $("gal").innerHTML = fotos.map((f, i) => { const v = f.tipo === "video"; return `<figure class="foto" data-i="${i}">
+        <img src="${esc(f.vista || f.miniatura)}" alt="${esc(f.descripcion || (v ? "Video de " : "Foto de ") + f.autor)}" loading="lazy" ${v ? `onerror="this.onerror=null;this.removeAttribute('src');this.style.aspectRatio='16/9'"` : ""} />
+        ${v ? `<span class="play">▶</span>${f.duracion ? `<span class="dur">🎥 ${mmss(f.duracion)}</span>` : ""}` : ""}
         <figcaption class="info">
-          <div class="autor">📸 ${esc(f.autor)}</div>
+          <div class="autor">${v ? "🎥" : "📸"} ${esc(f.autor)}</div>
           ${f.descripcion ? `<div class="desc">${esc(f.descripcion)}</div>` : ""}
           <div class="cuando">${fecha(f.creado)}</div>
         </figcaption>
-        ${token ? `<button class="borrar" data-id="${f.id}" type="button" title="Borrar foto">🗑</button>` : ""}
-      </figure>`).join("");
+        ${token ? `<button class="borrar" data-id="${f.id}" type="button" title="Borrar">🗑</button>` : ""}
+      </figure>`; }).join("");
     $("gal").querySelectorAll(".foto").forEach((el) => (el.onclick = (e) => { if (!e.target.closest(".borrar")) abrir(+el.dataset.i); }));
     $("gal").querySelectorAll(".borrar").forEach((b) => (b.onclick = async () => {
-      if (!confirm("¿Borrar esta foto de la galería? No se puede recuperar.")) return;
+      if (!confirm("¿Borrar esto de la galería? No se puede recuperar.")) return;
       const r = await fetch(API + "/api/galeria/" + b.dataset.id, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
       if (r.status === 401) { salirDocente(); aviso("Tu sesión de docente venció. Entra de nuevo.", 4000); return; }
-      if (r.ok) { aviso("🗑️ Foto borrada", 2500); cargar(); } else aviso("⚠️ No se pudo borrar", 4000);
+      if (r.ok) { aviso("🗑️ Borrado de la galería", 2500); cargar(); } else aviso("⚠️ No se pudo borrar", 4000);
     }));
   }
 
-  function subir(archivo, autor, descripcion, alProgreso) {
+  function enviar(url, fd, alProgreso) {
     return new Promise((ok, mal) => {
-      const fd = new FormData();
-      fd.append("autor", autor); fd.append("descripcion", descripcion); fd.append("archivo", archivo);
       const x = new XMLHttpRequest();
-      x.open("POST", API + "/api/galeria");
+      x.open("POST", url);
       x.upload.onprogress = (e) => e.lengthComputable && alProgreso(e.loaded / e.total);
-      x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch {} x.status < 300 ? ok(d) : mal(new Error(d.mensaje || "Error " + x.status)); };
+      x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch {} x.status < 300 ? ok(d) : mal(new Error(d.mensaje || (d.error && d.error.message) || "Error " + x.status)); };
       x.onerror = () => mal(new Error("Se perdió la conexión al subir."));
       x.send(fd);
     });
   }
+  function subir(archivo, autor, descripcion, alProgreso) {
+    const fd = new FormData();
+    fd.append("autor", autor); fd.append("descripcion", descripcion); fd.append("archivo", archivo);
+    return enviar(API + "/api/galeria", fd, alProgreso);
+  }
+  async function postJSON(ruta, datos) {
+    const r = await fetch(API + ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.mensaje || "Error " + r.status);
+    return d;
+  }
+  // Los videos van directo a Cloudinary con un permiso firmado por el servidor
+  async function subirVideo(archivo, autor, descripcion, alProgreso) {
+    const f = await postJSON("/api/galeria/video/firma", { autor, nombre: archivo.name, bytes: archivo.size });
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(f.campos)) fd.append(k, v);
+    fd.append("file", archivo);
+    const r = await enviar(f.url, fd, (p) => alProgreso(p * 0.97));
+    await postJSON("/api/galeria/video", { ticket: f.ticket, public_id: r.public_id, descripcion });
+  }
   function pedirNombre() {
     $("autor").classList.add("falta"); $("autor").focus();
-    $("msg").textContent = "Primero escribe tu nombre para saber quién sube las fotos.";
+    $("msg").textContent = "Primero escribe tu nombre para saber quién sube las fotos o videos.";
   }
   async function subirVarias(archivos) {
     const autor = $("autor").value.trim();
@@ -386,9 +417,11 @@
       const fila = document.createElement("div"); fila.className = "prog";
       fila.innerHTML = `<div class="linea"><span class="nom">${esc(a.name)}</span><span class="pct">0%</span></div><div class="barra-p"><i></i></div>`;
       $("prog").prepend(fila);
-      if (a.size > MAX_MB * 1048576) { fila.classList.add("error"); fila.querySelector(".pct").textContent = `pesa más de ${MAX_MB} MB`; continue; }
+      const v = esVideo(a), max = v ? MAX_VIDEO_MB : MAX_MB;
+      if (!v && !(a.type || "").startsWith("image/") && !/\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(a.name)) { fila.classList.add("error"); fila.querySelector(".pct").textContent = "no es foto ni video"; continue; }
+      if (a.size > max * 1048576) { fila.classList.add("error"); fila.querySelector(".pct").textContent = v ? `pesa más de ${max} MB: recórtalo o envíalo por WhatsApp para que baje de tamaño` : `pesa más de ${max} MB`; continue; }
       try {
-        await subir(a, autor, descripcion, (p) => { fila.querySelector(".pct").textContent = Math.round(p * 100) + "%"; fila.querySelector("i").style.width = p * 100 + "%"; });
+        await (v ? subirVideo : subir)(a, autor, descripcion, (p) => { fila.querySelector(".pct").textContent = Math.round(p * 100) + "%"; fila.querySelector("i").style.width = p * 100 + "%"; });
         fila.querySelector(".pct").textContent = "✅ lista"; setTimeout(() => fila.remove(), 2500); cargar();
       } catch (e) { fila.classList.add("error"); fila.querySelector(".pct").textContent = e.message; }
     }
@@ -403,19 +436,28 @@
 
   let iv = 0;
   function abrir(i) { iv = i; pintarVisor(); $("visor").hidden = false; }
+  function pararVideo() { const vd = $("vVid"); vd.onerror = null; vd.pause(); vd.removeAttribute("src"); vd.load(); }
+  function cerrarVisor() { pararVideo(); $("visor").hidden = true; }
   function pintarVisor() {
-    const f = fotos[iv];
-    $("vImg").src = f.url;
-    $("vPie").innerHTML = `Subida por <b>${esc(f.autor)}</b>${f.descripcion ? " · " + esc(f.descripcion) : ""} · ${fecha(f.creado)}  (${iv + 1} de ${fotos.length})`;
+    const f = fotos[iv], v = f.tipo === "video";
+    pararVideo();
+    $("vImg").hidden = v; $("vVid").hidden = !v;
+    if (v) {
+      const vd = $("vVid");
+      vd.poster = f.vista || ""; vd.src = f.url;
+      vd.onerror = () => { if (fotos[iv] === f) $("vPie").innerHTML = "⏳ Este video todavía se está preparando. Intenta verlo de nuevo en unos minutos."; };
+      vd.play().catch(() => {});
+    } else { $("vImg").src = f.url; }
+    $("vPie").innerHTML = `${v ? "Video subido" : "Subida"} por <b>${esc(f.autor)}</b>${f.descripcion ? " · " + esc(f.descripcion) : ""} · ${fecha(f.creado)}  (${iv + 1} de ${fotos.length})`;
     $("vAnt").hidden = $("vSig").hidden = fotos.length < 2;
   }
   const mover = (d) => { iv = (iv + d + fotos.length) % fotos.length; pintarVisor(); };
-  $("vCerrar").onclick = () => ($("visor").hidden = true);
+  $("vCerrar").onclick = cerrarVisor;
   $("vAnt").onclick = () => mover(-1); $("vSig").onclick = () => mover(1);
-  $("visor").onclick = (e) => { if (e.target === $("visor")) $("visor").hidden = true; };
+  $("visor").onclick = (e) => { if (e.target === $("visor")) cerrarVisor(); };
   document.addEventListener("keydown", (e) => {
     if ($("visor").hidden) return;
-    if (e.key === "Escape") $("visor").hidden = true;
+    if (e.key === "Escape") cerrarVisor();
     if (e.key === "ArrowLeft") mover(-1);
     if (e.key === "ArrowRight") mover(1);
   });

@@ -45,6 +45,11 @@ const pool = new Pool({
 const EXT_DOCS = ["pdf", "doc", "docx", "odt", "rtf", "txt", "xls", "xlsx", "ods", "ppt", "pptx", "odp"];
 const EXT_FOTOS = ["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp"];
 const FORMATOS_WEB = ["jpg", "jpeg", "png", "gif", "webp"];
+const EXT_VIDEOS = ["mp4", "mov", "m4v", "webm", "3gp", "avi", "mkv"];
+const VIDEO_MAX_MB = 100; // límite por video del plan gratis de Cloudinary
+// Versión liviana para ver en la web y miniatura; Cloudinary las prepara apenas se sube el video
+const VIDEO_WEB = [{ width: 1280, crop: "limit", quality: "auto", video_codec: "h264", format: "mp4" }];
+const VIDEO_POSTER = [{ width: 640, crop: "limit", start_offset: 1, format: "jpg" }];
 
 // ---------- App ----------
 const app = express();
@@ -381,7 +386,23 @@ function limiteSubidas(req, res, next) {
   if (r.n > 60) return res.status(429).json({ mensaje: "Subiste muchas fotos seguidas. Espera un rato e intenta de nuevo." });
   next();
 }
+const urlVideo = (r, [{ format, ...t }]) =>
+  cloudinary.url(r.public_id, { resource_type: "video", type: "authenticated", sign_url: true, secure: true, format, transformation: [t] });
 const fotoGaleria = (r) => {
+  if (r.tipo === "video") {
+    return {
+      id: r.id,
+      tipo: "video",
+      nombre: r.nombre,
+      bytes: r.bytes,
+      duracion: r.duracion,
+      creado: r.creado,
+      autor: r.autor,
+      descripcion: r.descripcion || "",
+      url: urlVideo(r, VIDEO_WEB),
+      vista: urlVideo(r, VIDEO_POSTER),
+    };
+  }
   const a = { ...r, tipo: "foto", resource_type: "image" };
   return {
     ...aJSON(a),
@@ -427,6 +448,72 @@ app.post(
   })
 );
 
+// Videos: el navegador los sube directo a Cloudinary (pesan mucho para pasar por Render).
+// 1) Pedimos permiso firmado, 2) el navegador sube, 3) registramos el video en la galería.
+const autorValido = (v) => String(v || "").trim().replace(/\s+/g, " ").slice(0, 60);
+
+app.post(
+  "/api/galeria/video/firma",
+  limiteSubidas,
+  (req, res) => {
+    const autor = autorValido(req.body.autor);
+    if (autor.length < 2) return res.status(400).json({ mensaje: "Escribe tu nombre para saber quién sube el video." });
+    const nombre = String(req.body.nombre || "video").slice(0, 200);
+    if (!EXT_VIDEOS.includes(extDe(nombre))) {
+      return res.status(400).json({ mensaje: "Solo se aceptan videos (MP4, MOV, WEBM, 3GP)." });
+    }
+    const bytes = Number(req.body.bytes) || 0;
+    if (bytes > VIDEO_MAX_MB * 1048576) return res.status(413).json({ mensaje: `El video pesa más de ${VIDEO_MAX_MB} MB.` });
+    const base = `${nombreSeguro(nombre)}_${crypto.randomBytes(5).toString("hex")}`;
+    const campos = {
+      timestamp: Math.floor(Date.now() / 1000),
+      folder: CARPETA_GALERIA,
+      public_id: base,
+      type: "authenticated",
+      overwrite: "false",
+      eager: cloudinary.utils.build_eager([...VIDEO_WEB, ...VIDEO_POSTER]),
+      eager_async: "true",
+    };
+    campos.signature = cloudinary.utils.api_sign_request(campos, process.env.CLOUDINARY_API_SECRET);
+    campos.api_key = process.env.CLOUDINARY_API_KEY;
+    res.json({
+      url: `https://api.cloudinary.com/v1_1/${process.env.CLOUDINARY_CLOUD_NAME}/video/upload`,
+      campos,
+      ticket: jwt.sign({ base, autor, nombre }, JWT_SECRET, { expiresIn: "3h" }),
+    });
+  }
+);
+
+app.post(
+  "/api/galeria/video",
+  envolver(async (req, res) => {
+    let t;
+    try {
+      t = jwt.verify(String(req.body.ticket || ""), JWT_SECRET);
+    } catch {
+      return res.status(400).json({ mensaje: "El permiso de subida venció. Sube el video de nuevo." });
+    }
+    const publicId = String(req.body.public_id || "");
+    if (!t.base || (publicId !== t.base && !publicId.endsWith("/" + t.base))) {
+      return res.status(400).json({ mensaje: "El video no coincide con el permiso de subida." });
+    }
+    let info;
+    try {
+      info = await cloudinary.api.resource(publicId, { resource_type: "video", type: "authenticated" });
+    } catch {
+      return res.status(404).json({ mensaje: "No encontramos el video subido. Intenta de nuevo." });
+    }
+    const ya = await pool.query("SELECT 1 FROM galeria_fotos WHERE public_id = $1", [publicId]);
+    if (ya.rows.length) return res.json({ ok: true });
+    const descripcion = String(req.body.descripcion || "").trim().slice(0, 300);
+    await pool.query(
+      "INSERT INTO galeria_fotos (autor, descripcion, nombre, public_id, formato, bytes, tipo, duracion) VALUES ($1,$2,$3,$4,$5,$6,'video',$7)",
+      [t.autor, descripcion, t.nombre, publicId, (info.format || extDe(t.nombre)).toLowerCase(), info.bytes || null, info.duration || null]
+    );
+    res.json({ ok: true });
+  })
+);
+
 app.delete(
   "/api/galeria/:id",
   auth(["docente"]),
@@ -435,7 +522,8 @@ app.delete(
     const { rows } = await pool.query("SELECT * FROM galeria_fotos WHERE id = $1", [id]);
     if (!rows.length) return res.status(404).json({ mensaje: "Esa foto no existe." });
     try {
-      await cloudinary.uploader.destroy(rows[0].public_id, { resource_type: "image", type: "authenticated", invalidate: true });
+      const resource_type = rows[0].tipo === "video" ? "video" : "image";
+      await cloudinary.uploader.destroy(rows[0].public_id, { resource_type, type: "authenticated", invalidate: true });
     } catch (e) {
       console.error("No se pudo borrar en Cloudinary:", rows[0].public_id, e.message);
     }
@@ -461,7 +549,7 @@ app.get(
   "/api/video/fotos",
   auth(["video", "docente"]),
   envolver(async (req, res) => {
-    const { rows } = await pool.query("SELECT * FROM galeria_fotos ORDER BY creado ASC LIMIT 1000");
+    const { rows } = await pool.query("SELECT * FROM galeria_fotos WHERE tipo = 'foto' ORDER BY creado ASC LIMIT 1000");
     res.json({
       fotos: rows.map((r) => {
         const a = { ...r, tipo: "foto", resource_type: "image" };
@@ -556,6 +644,8 @@ async function iniciar() {
       creado TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS galeria_fotos_creado ON galeria_fotos (creado DESC);
+    ALTER TABLE galeria_fotos ADD COLUMN IF NOT EXISTS tipo TEXT NOT NULL DEFAULT 'foto';
+    ALTER TABLE galeria_fotos ADD COLUMN IF NOT EXISTS duracion REAL;
   `);
   for (const e of ESTUDIANTES) {
     await pool.query(

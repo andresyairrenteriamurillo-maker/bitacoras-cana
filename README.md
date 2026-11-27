@@ -49,6 +49,13 @@ Página pública, sin nada del SENA, que usa el mismo servidor, la misma base de
 - Abajo, en "Acceso docente", la docente entra con su usuario y clave solo para borrar fotos que no deban estar.
 - Límite: 60 fotos por hora desde un mismo equipo y 10 MB por foto.
 
+### Video de recuerdo
+
+En la misma página, "Crear video de recuerdo" arma un video con todas las fotos (intro con el escudo, fotos con movimiento suave, frases, música y créditos con los nombres de quienes subieron fotos). Se crea en el navegador (mejor en Chrome o Edge de computador) y se descarga.
+
+- Solo se abre con el código guardado en Render → Environment → `VIDEO_CODIGO` (no está en este repositorio).
+- "¿Olvidaste el código?" lo envía al correo de `RECUPERAR_CORREO` usando Resend (`RESEND_API_KEY`). Máximo un correo cada 10 minutos.
+
 ## Uso
 
 - **Estudiante:** escribe su documento → sube bitácoras y fotos (varias a la vez, máximo 10 MB cada una) → puede abrir y borrar las suyas.

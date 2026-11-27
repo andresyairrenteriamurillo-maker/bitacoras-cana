@@ -125,6 +125,19 @@
     padding: 10px 18px; border-radius: 999px; font-size: 14px; box-shadow: var(--sombra); max-width: 92vw; text-align: center;
   }
   @media (max-width: 560px) { .galeria { columns: 2; column-gap: 10px; } .foto { margin-bottom: 10px; } .foto .info { padding: 7px 9px 9px; font-size: 12px; } }
+  .btn.oro { background: linear-gradient(135deg, #e3b23c, #c8931e); color: #1d2733; text-decoration: none; display: inline-block; }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  select.txt { appearance: auto; }
+  .codigo-fila { display: flex; gap: 8px; max-width: 520px; }
+  .codigo-in { position: relative; flex: 1; }
+  .codigo-in .txt { padding-right: 44px; }
+  .ojo { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; cursor: pointer; font-size: 18px; }
+  .enlace { background: none; border: 0; padding: 0; color: var(--azul-2); text-decoration: underline; cursor: pointer; font-size: 13.5px; }
+  .msg.ok { color: #1f7a45; }
+  .opciones { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14.5px; margin-bottom: 8px; }
+  .opciones label, label.opciones { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .lienzo { width: 100%; max-width: 860px; aspect-ratio: 16 / 9; display: block; border-radius: 12px; background: #000; box-shadow: var(--sombra); }
+  .nota-video { font-size: 12.5px; color: var(--suave); margin: 10px 0 0; }
   footer { text-align: center; color: var(--suave); font-size: 12.5px; padding: 0 16px 30px; }
   footer button { background: none; border: 0; color: var(--suave); text-decoration: underline; cursor: pointer; font-size: 12.5px; }
 </style>
@@ -192,6 +205,69 @@
     <div class="barra-doc" id="barraDoc" hidden>
       <span>👩‍🏫 Modo docente: puedes borrar fotos con 🗑.</span>
       <button class="btn claro" id="salirDoc" type="button">Salir</button>
+    </div>
+  </section>
+
+
+  <section class="card" id="video" style="margin-top: 18px">
+    <h2>🎬 Crear video de recuerdo</h2>
+    <p class="sub">Arma un video emotivo con todas las fotos de la galería: intro con el escudo, música, frases y créditos con los nombres de quienes compartieron fotos.</p>
+
+    <div id="vBloqueado">
+      <form id="vFormCodigo" class="codigo-fila">
+        <div class="codigo-in">
+          <input class="txt" id="vCodigo" type="password" autocomplete="off" placeholder="Código para crear el video" required />
+          <button class="ojo" id="vVerCodigo" type="button" title="Mostrar u ocultar">👁</button>
+        </div>
+        <button class="btn" type="submit">Abrir</button>
+      </form>
+      <div class="msg" id="vMsgCodigo"></div>
+      <button class="enlace" id="vOlvide" type="button">¿Olvidaste el código? Enviarlo al correo de recuperación</button>
+    </div>
+
+    <div id="vAbierto" hidden>
+      <div id="vOpciones">
+        <div class="fila">
+          <div><label class="campo" for="vTitulo">Título</label><input class="txt" id="vTitulo" value="Grados 2026" maxlength="40" /></div>
+          <div><label class="campo" for="vSubtitulo">Subtítulo</label><input class="txt" id="vSubtitulo" value="Promoción Once" maxlength="60" /></div>
+        </div>
+        <div class="fila">
+          <div><label class="campo" for="vFinal">Mensaje final</label><input class="txt" id="vFinal" value="¡Felicitaciones, Promoción 2026!" maxlength="60" /></div>
+          <div>
+            <label class="campo" for="vSeg">Tiempo por foto</label>
+            <select class="txt" id="vSeg"><option value="3">3 segundos (más rápido)</option><option value="4" selected>4 segundos</option><option value="5">5 segundos (más pausado)</option></select>
+          </div>
+        </div>
+        <label class="campo">Música</label>
+        <div class="opciones">
+          <label><input type="radio" name="vMusica" value="incluida" checked /> Melodía suave de piano (incluida)</label>
+          <label><input type="radio" name="vMusica" value="propia" id="vMusicaPropia" /> Mi propia canción</label>
+          <label><input type="radio" name="vMusica" value="ninguna" /> Sin música</label>
+        </div>
+        <input type="file" id="vArchivoMusica" accept="audio/*" hidden style="margin: 4px 0 10px" />
+        <label class="opciones"><input type="checkbox" id="vAutores" checked /> Mostrar quién subió cada foto</label>
+        <p class="sub" id="vResumen" style="margin: 12px 0">Contando fotos…</p>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button class="btn oro" id="vGenerar" type="button" disabled>🎬 Generar video</button>
+          <button class="btn claro" id="vCerrarAcceso" type="button">Cerrar acceso</button>
+        </div>
+        <p class="nota-video">Funciona mejor en Google Chrome o Edge en un computador. Mientras se crea, deja esta pestaña abierta y a la vista.</p>
+      </div>
+
+      <div id="vProceso" hidden>
+        <canvas id="vLienzo" class="lienzo"></canvas>
+        <div class="prog" style="margin-top: 10px"><div class="linea"><span id="vEstado">Preparando…</span></div><div class="barra-p"><i id="vBarra"></i></div></div>
+        <p class="msg" id="vAvisoPestana" hidden>⚠️ Saliste de la pestaña: algunas partes del video pueden quedar congeladas. Si pasa, vuelve a generarlo sin cambiar de pestaña.</p>
+        <button class="btn claro" id="vCancelar" type="button" style="margin-top: 10px">Cancelar</button>
+      </div>
+
+      <div id="vListo" hidden style="margin-top: 16px">
+        <video id="vResultado" class="lienzo" controls playsinline></video>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px">
+          <a class="btn oro" id="vDescargar" href="#" download>⬇️ Descargar video</a>
+          <span class="sub" id="vFormato" style="margin: 0"></span>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -362,5 +438,6 @@
   cargar();
 })();
 </script>
+<script src="video.js"></script>
 </body>
 </html>

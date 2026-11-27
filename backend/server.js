@@ -444,6 +444,71 @@ app.delete(
   })
 );
 
+// ---------- Video de recuerdo (solo con código) ----------
+// El código vive en la variable de entorno VIDEO_CODIGO (no en el repositorio, que es público).
+app.post("/api/video/acceso", (req, res) => {
+  if (!process.env.VIDEO_CODIGO) return res.status(503).json({ mensaje: "El acceso al video todavía no está configurado." });
+  if (bloqueado(req.ip)) return res.status(429).json({ mensaje: "Demasiados intentos. Espera 15 minutos." });
+  const codigo = String((req.body || {}).codigo || "");
+  if (!iguales(codigo.trim(), process.env.VIDEO_CODIGO.trim())) {
+    registrarFallo(req.ip);
+    return res.status(401).json({ mensaje: "Código incorrecto." });
+  }
+  res.json({ ok: true, token: firmar({ rol: "video" }) });
+});
+
+app.get(
+  "/api/video/fotos",
+  auth(["video", "docente"]),
+  envolver(async (req, res) => {
+    const { rows } = await pool.query("SELECT * FROM galeria_fotos ORDER BY creado ASC LIMIT 1000");
+    res.json({
+      fotos: rows.map((r) => {
+        const a = { ...r, tipo: "foto", resource_type: "image" };
+        return {
+          id: r.id,
+          autor: r.autor,
+          descripcion: r.descripcion || "",
+          hd: urlFirmada(a, { format: "jpg", transformation: [{ width: 1600, height: 1600, crop: "limit", quality: "auto:good" }] }),
+        };
+      }),
+    });
+  })
+);
+
+let ultimoCorreo = 0;
+app.post(
+  "/api/video/recuperar",
+  envolver(async (req, res) => {
+    const respuesta = { ok: true, mensaje: "Si el correo de recuperación está configurado, el código llegará en unos minutos." };
+    const { RESEND_API_KEY, RECUPERAR_CORREO, VIDEO_CODIGO } = process.env;
+    if (!RESEND_API_KEY || !RECUPERAR_CORREO || !VIDEO_CODIGO) {
+      return res.status(503).json({ mensaje: "La recuperación por correo todavía no está configurada." });
+    }
+    if (Date.now() - ultimoCorreo < 10 * 60e3) return res.json(respuesta); // máximo un correo cada 10 minutos
+    ultimoCorreo = Date.now();
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: process.env.CORREO_REMITENTE || "Grados IERSS <onboarding@resend.dev>",
+        to: [RECUPERAR_CORREO],
+        subject: "Código para crear el video de Grados 2026",
+        html: `<p>Alguien pidió recuperar el código del video de <b>Grados 2026 · Promoción Once</b>.</p>
+               <p>Tu código es: <b style="font-size:18px">${esc(VIDEO_CODIGO)}</b></p>
+               <p>Si no fuiste tú, puedes ignorar este correo.</p>`,
+      }),
+    });
+    if (!r.ok) {
+      console.error("No se pudo enviar el correo de recuperación:", r.status, await r.text().catch(() => ""));
+      ultimoCorreo = 0;
+      return res.status(502).json({ mensaje: "No se pudo enviar el correo. Intenta más tarde." });
+    }
+    res.json(respuesta);
+  })
+);
+
 // Errores
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {

@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bitácoras · Cultivo de Caña</title>
+<meta name="robots" content="noindex" />
+<script src="config.js"></script>
+<style>
+  :root {
+    --verde-noche: #163a22;
+    --verde-oscuro: #1f4d2b;
+    --verde: #2e7d32;
+    --cana: #a7c24a;
+    --cana-clara: #d6e59a;
+    --amarillo: #e9c46a;
+    --tierra: #7a5230;
+    --sena: #39a900;
+    --fondo: #f6f2e4;
+    --papel: #fffdf6;
+    --texto: #23301f;
+    --suave: #6b7a63;
+    --borde: #e2dcc6;
+    --rojo: #c0392b;
+    --sombra: 0 6px 24px rgba(31, 77, 43, 0.12);
+    --radio: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: var(--texto);
+    background:
+      radial-gradient(circle at 10% 0%, rgba(167, 194, 74, 0.18), transparent 40%),
+      radial-gradient(circle at 90% 100%, rgba(233, 196, 106, 0.18), transparent 45%),
+      var(--fondo);
+    min-height: 100vh;
+    line-height: 1.45;
+  }
+  button, input { font: inherit; }
+  [hidden] { display: none !important; }
+
+  /* ---------- Encabezado ---------- */
+  header.top {
+    position: relative;
+    background: linear-gradient(160deg, var(--verde-noche), var(--verde-oscuro) 55%, #2f6a35);
+    color: #fff;
+    padding: 22px 20px 0;
+    overflow: hidden;
+  }
+  .top-inner {
+    max-width: 1100px; margin: 0 auto;
+    display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px;
+    position: relative; z-index: 2;
+  }
+  .logo {
+    width: 84px; height: 84px; border-radius: 50%;
+    background: #fff; display: grid; place-items: center; overflow: hidden;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    border: 3px solid rgba(255, 255, 255, 0.85);
+  }
+  .logo img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+  .logo .falta {
+    font-size: 11px; font-weight: 700; color: var(--verde-oscuro);
+    text-align: center; padding: 6px; line-height: 1.2;
+  }
+  .titulos { text-align: center; }
+  .titulos .inst { font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
+  .titulos h1 {
+    margin: 4px 0 2px; font-size: clamp(22px, 4vw, 34px); line-height: 1.1;
+    font-weight: 800; letter-spacing: -0.01em;
+  }
+  .titulos h1 span { color: var(--amarillo); }
+  .titulos .proy { font-size: 14px; opacity: 0.9; }
+  .titulos .sena-tag {
+    display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 700;
+    background: var(--sena); padding: 3px 10px; border-radius: 999px;
+  }
+  .canaveral { display: block; width: 100%; height: 70px; margin-top: 14px; position: relative; z-index: 1; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
+
+  /* ---------- Tarjetas ---------- */
+  .card {
+    background: var(--papel); border: 1px solid var(--borde); border-radius: var(--radio);
+    box-shadow: var(--sombra); padding: 22px;
+  }
+  .card h2 { margin: 0 0 4px; font-size: 20px; color: var(--verde-oscuro); display: flex; align-items: center; gap: 8px; }
+  .card .sub { margin: 0 0 16px; color: var(--suave); font-size: 14px; }
+
+  /* ---------- Login ---------- */
+  .login-wrap { max-width: 440px; margin: 10px auto 0; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; background: #ece6cf; border-radius: 12px; padding: 4px; margin-bottom: 18px; }
+  .tabs button {
+    border: 0; background: transparent; padding: 10px; border-radius: 9px; cursor: pointer;
+    font-weight: 600; color: var(--suave);
+  }
+  .tabs button.activo { background: #fff; color: var(--verde-oscuro); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+  label.campo { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 6px; color: var(--verde-oscuro); }
+  input.txt {
+    width: 100%; padding: 12px 14px; border-radius: 10px; border: 1.5px solid var(--borde);
+    background: #fff; font-size: 16px; outline: none; transition: border-color 0.15s;
+  }
+  input.txt:focus { border-color: var(--cana); box-shadow: 0 0 0 3px rgba(167, 194, 74, 0.25); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: 0; border-radius: 10px; padding: 11px 18px; cursor: pointer; font-weight: 700;
+    background: var(--verde); color: #fff; transition: transform 0.05s, filter 0.15s;
+    text-decoration: none; font-size: 15px;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.6; cursor: wait; }
+  .btn.ancho { width: 100%; margin-top: 18px; padding: 13px; }
+  .btn.claro { background: #fff; color: var(--verde-oscuro); border: 1.5px solid var(--borde); }
+  .btn.peligro { background: #fff; color: var(--rojo); border: 1.5px solid #f0c9c4; }
+  .btn.mini { padding: 6px 11px; font-size: 13px; border-radius: 8px; }
+  .msg { margin-top: 12px; font-size: 14px; min-height: 20px; }
+  .msg.error { color: var(--rojo); }
+  .msg.ok { color: var(--verde); }
+  .nota { font-size: 13px; color: var(--suave); margin-top: 14px; text-align: center; }
+
+  /* ---------- Barra de sesión ---------- */
+  .barra {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .barra .hola { font-size: 22px; font-weight: 800; color: var(--verde-oscuro); }
+  .barra .doc { font-size: 14px; color: var(--suave); }
+
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 860px) { .dos { grid-template-columns: 1fr; } }
+
+  /* ---------- Zona de carga ---------- */
+  .zona {
+    display: block; border: 2px dashed var(--cana); border-radius: 14px; padding: 22px 16px;
+    text-align: center; cursor: pointer; background: linear-gradient(180deg, #fbfdf2, #f3f7e2);
+    transition: background 0.15s, border-color 0.15s; margin-bottom: 14px;
+  }
+  .zona:hover, .zona.encima { background: #eef5d6; border-color: var(--verde); }
+  .zona input { display: none; }
+  .zona .ico { font-size: 30px; }
+  .zona strong { display: block; color: var(--verde-oscuro); margin-top: 4px; }
+  .zona small { color: var(--suave); }
+
+  .progresos { display: grid; gap: 8px; margin-bottom: 12px; }
+  .prog { font-size: 13px; background: #fff; border: 1px solid var(--borde); border-radius: 10px; padding: 8px 10px; }
+  .prog .linea { display: flex; justify-content: space-between; gap: 8px; }
+  .prog .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prog .barra-p { height: 6px; background: #eee6cc; border-radius: 4px; margin-top: 6px; overflow: hidden; }
+  .prog .barra-p i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cana), var(--verde)); transition: width 0.2s; }
+  .prog.error { border-color: #f0c9c4; color: var(--rojo); }
+
+  /* ---------- Listas ---------- */
+  .lista { display: grid; gap: 8px; }
+  .item {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center;
+    background: #fff; border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px;
+  }
+  .tipo {
+    width: 42px; height: 48px; border-radius: 8px; display: grid; place-items: center;
+    color: #fff; font-weight: 800; font-size: 12px; position: relative;
+  }
+  .tipo.pdf { background: #d0453a; }
+  .tipo.word { background: #2b5fb8; }
+  .tipo.excel { background: #217346; }
+  .tipo.ppt { background: #d0632b; }
+  .tipo.otro { background: #7d8a74; }
+  .item .info { min-width: 0; }
+  .item .nombre { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .meta { font-size: 12.5px; color: var(--suave); }
+  .item .acc { display: flex; gap: 6px; }
+  .vacio { text-align: center; color: var(--suave); font-size: 14px; padding: 18px 8px; }
+  .vacio .ico { font-size: 34px; display: block; opacity: 0.8; }
+
+  .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+  .foto {
+    position: relative; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden;
+    background: #e9e3cc; cursor: zoom-in; border: 1px solid var(--borde);
+  }
+  .foto img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.25s; }
+  .foto:hover img { transform: scale(1.04); }
+  .foto .borrar {
+    position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%;
+    border: 0; background: rgba(255, 255, 255, 0.92); color: var(--rojo); cursor: pointer;
+    font-size: 15px; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+  .foto .fecha {
+    position: absolute; left: 0; right: 0; bottom: 0; font-size: 11px; color: #fff;
+    padding: 14px 8px 5px; background: linear-gradient(transparent, rgba(0,0,0,0.55));
+  }
+
+  /* ---------- Panel docente ---------- */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+  .stat { background: var(--papel); border: 1px solid var(--borde); border-radius: 14px; padding: 14px 16px; box-shadow: var(--sombra); }
+  .stat b { display: block; font-size: 28px; color: var(--verde-oscuro); line-height: 1.1; }
+  .stat span { font-size: 13px; color: var(--suave); }
+  .herr { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .herr input.txt { flex: 1; min-width: 200px; }
+  .estudiantes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .est {
+    text-align: left; background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 14px;
+    cursor: pointer; transition: border-color 0.15s, transform 0.1s, box-shadow 0.15s; display: flex; gap: 12px; align-items: center;
+  }
+  .est:hover { border-color: var(--cana); box-shadow: var(--sombra); transform: translateY(-1px); }
+  .avatar {
+    width: 44px; height: 44px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--cana), var(--verde)); color: #fff; font-weight: 800;
+  }
+  .est .n { font-weight: 700; font-size: 14px; color: var(--verde-oscuro); }
+  .est .d { font-size: 12px; color: var(--suave); }
+  .est .c { font-size: 12.5px; margin-top: 3px; }
+  .est .c .cero { color: #b0882c; }
+  .form-nuevo { display: grid; grid-template-columns: 1fr 2fr auto; gap: 10px; align-items: end; margin-bottom: 16px; }
+  @media (max-width: 700px) { .form-nuevo { grid-template-columns: 1fr; } .stats { grid-template-columns: 1fr 1fr 1fr; } .stat b { font-size: 22px; } }
+
+  /* ---------- Visor ---------- */
+  .visor {
+    position: fixed; inset: 0; background: rgba(10, 25, 14, 0.92); z-index: 50;
+    display: grid; place-items: center; padding: 20px;
+  }
+  .visor img { max-width: 100%; max-height: 82vh; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+  .visor .pie { color: #fff; text-align: center; margin-top: 10px; font-size: 14px; }
+  .visor button {
+    position: fixed; background: rgba(255,255,255,0.15); color: #fff; border: 0; width: 46px; height: 46px;
+    border-radius: 50%; font-size: 22px; cursor: pointer;
+  }
+  .visor button:hover { background: rgba(255,255,255,0.3); }
+  .visor .cerrar { top: 16px; right: 16px; }
+  .visor .ant { left: 14px; top: 50%; }
+  .visor .sig { right: 14px; top: 50%; }
+
+  .aviso {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60;
+    background: var(--verde-oscuro); color: #fff; padding: 10px 18px; border-radius: 999px;
+    font-size: 14px; box-shadow: var(--sombra); max-width: 92vw; text-align: center;
+  }
+  footer { text-align: center; color: var(--suave); font-size: 12.5px; padding: 0 16px 30px; }
+
+  @media (max-width: 560px) {
+    .logo { width: 58px; height: 58px; }
+    .logo .falta { font-size: 8.5px; padding: 3px; }
+    .top-inner { gap: 10px; }
+    .titulos .inst { font-size: 10.5px; }
+    .card { padding: 16px; }
+    .item { grid-template-columns: auto 1fr; }
+    .item .acc { grid-column: 1 / -1; justify-content: flex-end; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="logo" title="Escudo de la institución">
+      <img src="img/escudo.png" alt="Escudo de la institución" onerror="this.hidden=true; this.nextElementSibling.hidden=false" />
+      <span class="falta" hidden>Escudo<br />institución</span>
+    </div>
+    <div class="titulos">
+      <div class="inst" id="tInst"></div>
+      <h1>Bitácoras del <span>Cultivo de Caña</span></h1>
+      <div class="proy" id="tProy"></div>
+      <div class="sena-tag" id="tProg"></div>
+    </div>
+    <div class="logo" title="SENA">
+      <img src="img/sena.png" alt="Logo SENA" onerror="this.hidden=true; this.nextElementSibling.hidden=false" />
+      <span class="falta" hidden>Logo<br />SENA</span>
+    </div>
+  </div>
+
+  <!-- Cañaveral decorativo -->
+  <svg class="canaveral" viewBox="0 0 1200 70" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <pattern id="canaAtras" width="46" height="70" patternUnits="userSpaceOnUse" x="12">
+        <rect x="20" y="4" width="6" height="66" rx="3" fill="#5f8a33" />
+        <rect x="20" y="22" width="6" height="2.5" fill="#3f6424" />
+        <rect x="20" y="44" width="6" height="2.5" fill="#3f6424" />
+        <path d="M23 24 C14 16 7 12 0 6 C9 16 15 21 23 28 Z" fill="#3e7a2e" />
+        <path d="M23 46 C32 38 39 35 46 28 C38 40 32 44 23 50 Z" fill="#3e7a2e" />
+      </pattern>
+      <pattern id="canaFrente" width="60" height="70" patternUnits="userSpaceOnUse">
+        <rect x="27" y="10" width="8" height="60" rx="4" fill="#a7c24a" />
+        <rect x="27" y="10" width="3" height="60" rx="1.5" fill="#c4d978" />
+        <rect x="27" y="30" width="8" height="3" fill="#6f9431" />
+        <rect x="27" y="52" width="8" height="3" fill="#6f9431" />
+        <path d="M31 32 C19 22 10 18 0 12 C12 25 20 30 31 37 Z" fill="#5aa03a" />
+        <path d="M31 54 C43 44 51 41 60 34 C50 48 42 53 31 58 Z" fill="#4d9133" />
+        <path d="M31 12 C29 6 30 2 33 0 C33 5 33 8 31 12 Z" fill="#5aa03a" />
+      </pattern>
+    </defs>
+    <rect width="1200" height="70" fill="url(#canaAtras)" opacity="0.8" />
+    <rect width="1200" height="70" fill="url(#canaFrente)" />
+    <rect y="64" width="1200" height="6" fill="#7a5230" />
+  </svg>
+</header>
+
+<main>
+  <!-- ===== Ingreso ===== -->
+  <section id="vLogin" hidden>
+    <div class="login-wrap card">
+      <div class="tabs" role="tablist">
+        <button id="tabEst" class="activo" type="button">🌱 Soy estudiante</button>
+        <button id="tabDoc" type="button">👩‍🏫 Soy docente</button>
+      </div>
+
+      <form id="fEst">
+        <h2>Entra a tu bitácora</h2>
+        <p class="sub">Escribe tu número de documento para ver y subir tus archivos.</p>
+        <label class="campo" for="inDoc">Número de documento</label>
+        <input class="txt" id="inDoc" inputmode="numeric" autocomplete="off" placeholder="Ej: 1117933078" required />
+        <button class="btn ancho" type="submit">Entrar</button>
+        <div class="msg" id="mEst"></div>
+      </form>
+
+      <form id="fDoc" hidden>
+        <h2>Acceso docente</h2>
+        <p class="sub">Desde aquí ves las bitácoras y fotos de todo el grupo.</p>
+        <label class="campo" for="inUsu">Usuario</label>
+        <input class="txt" id="inUsu" autocomplete="username" required />
+        <label class="campo" for="inClave">Clave</label>
+        <input class="txt" id="inClave" type="password" autocomplete="current-password" required />
+        <button class="btn ancho" type="submit">Entrar</button>
+        <div class="msg" id="mDoc"></div>
+      </form>
+    </div>
+    <p class="nota">Cada estudiante solo ve sus propios archivos. La docente ve los de todo el grupo.</p>
+  </section>
+
+  <!-- ===== Estudiante ===== -->
+  <section id="vEst" hidden>
+    <div class="barra">
+      <div>
+        <div class="hola" id="eHola"></div>
+        <div class="doc" id="eDoc"></div>
+      </div>
+      <button class="btn claro" id="eSalir" type="button">Salir</button>
+    </div>
+
+    <div class="dos">
+      <div class="card">
+        <h2>📄 Mis bitácoras</h2>
+        <p class="sub">Sube tus bitácoras en PDF o Word. Puedes subir varias a la vez.</p>
+        <label class="zona" data-tipo="bitacora">
+          <input type="file" multiple accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.xls,.xlsx,.ods,.ppt,.pptx,.odp" />
+          <div class="ico">📤</div>
+          <strong>Toca aquí o arrastra tus documentos</strong>
+          <small>PDF, Word, Excel o PowerPoint · máx. 10 MB c/u</small>
+        </label>
+        <div class="progresos" id="pBit"></div>
+        <div class="lista" id="eBit"></div>
+      </div>
+
+      <div class="card">
+        <h2>📷 Fotos del cultivo</h2>
+        <p class="sub">Registra el avance: siembra, crecimiento, labores y cosecha.</p>
+        <label class="zona" data-tipo="foto">
+          <input type="file" multiple accept="image/*" />
+          <div class="ico">🌾</div>
+          <strong>Toca aquí o arrastra tus fotos</strong>
+          <small>JPG, PNG o fotos del celular · máx. 10 MB c/u</small>
+        </label>
+        <div class="progresos" id="pFot"></div>
+        <div class="galeria" id="eFot"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Docente ===== -->
+  <section id="vDoc" hidden>
+    <div class="barra">
+      <div>
+        <div class="hola" id="dHola">Panel docente</div>
+        <div class="doc">Seguimiento de bitácoras y fotos del cultivo</div>
+      </div>
+      <button class="btn claro" id="dSalir" type="button">Salir</button>
+    </div>
+
+    <div id="dLista">
+      <div class="stats">
+        <div class="stat"><b id="sEst">0</b><span>Estudiantes</span></div>
+        <div class="stat"><b id="sBit">0</b><span>Bitácoras</span></div>
+        <div class="stat"><b id="sFot">0</b><span>Fotos</span></div>
+      </div>
+      <div class="herr">
+        <input class="txt" id="buscar" placeholder="🔎 Buscar por nombre o documento" />
+        <button class="btn" id="bNuevo" type="button">＋ Agregar estudiante</button>
+      </div>
+      <form class="card form-nuevo" id="fNuevo" hidden>
+        <div>
+          <label class="campo" for="nDoc">Documento</label>
+          <input class="txt" id="nDoc" inputmode="numeric" required />
+        </div>
+        <div>
+          <label class="campo" for="nNom">Nombre completo (apellidos y nombres)</label>
+          <input class="txt" id="nNom" required />
+        </div>
+        <button class="btn" type="submit">Guardar</button>
+        <div class="msg" id="mNuevo" style="grid-column: 1 / -1; margin: 0"></div>
+      </form>
+      <div class="estudiantes" id="dEsts"></div>
+    </div>
+
+    <div id="dDetalle" hidden>
+      <button class="btn claro mini" id="dVolver" type="button" style="margin-bottom: 14px">← Volver al grupo</button>
+      <div class="card" style="margin-bottom: 20px; display: flex; gap: 14px; align-items: center">
+        <div class="avatar" id="detAv"></div>
+        <div>
+          <div style="font-weight: 800; font-size: 18px; color: var(--verde-oscuro)" id="detNom"></div>
+          <div class="doc" style="color: var(--suave); font-size: 14px" id="detDoc"></div>
+        </div>
+      </div>
+      <div class="dos">
+        <div class="card">
+          <h2>📄 Bitácoras</h2>
+          <p class="sub" id="detBitN"></p>
+          <div class="lista" id="detBit"></div>
+        </div>
+        <div class="card">
+          <h2>📷 Fotos del cultivo</h2>
+          <p class="sub" id="detFotN"></p>
+          <div class="galeria" id="detFot"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer id="pie"></footer>
+
+<div class="visor" id="visor" hidden>
+  <div>
+    <img id="vImg" alt="" />
+    <div class="pie" id="vPie"></div>
+  </div>
+  <button class="cerrar" id="vCerrar" type="button" aria-label="Cerrar">✕</button>
+  <button class="ant" id="vAnt" type="button" aria-label="Anterior">‹</button>
+  <button class="sig" id="vSig" type="button" aria-label="Siguiente">›</button>
+</div>
+<div class="aviso" id="aviso" hidden></div>
+
+<script>
+(() => {
+  const C = window.CONFIG || {};
+  const API = (C.API_URL || "").replace(/\/+$/, "");
+  const MAX_MB = 10;
+  const CLAVE_SESION = "bitacoras_cana_sesion";
+  const $ = (id) => document.getElementById(id);
+
+  $("tInst").textContent = C.INSTITUCION || "";
+  $("tProy").textContent = C.PROYECTO || "";
+  $("tProg").textContent = C.PROGRAMA || "SENA";
+  $("pie").textContent = `${C.INSTITUCION || ""} · ${C.PROGRAMA || "SENA"} · ${new Date().getFullYear()}`;
+
+  // ---------- Sesión ----------
+  let sesion = null;
+  try { sesion = JSON.parse(localStorage.getItem(CLAVE_SESION) || "null"); } catch {}
+  const guardarSesion = (s) => {
+    sesion = s;
+    try { s ? localStorage.setItem(CLAVE_SESION, JSON.stringify(s)) : localStorage.removeItem(CLAVE_SESION); } catch {}
+  };
+
+  // ---------- Utilidades ----------
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const titulo = (s) => String(s || "").toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
+  const nombrePila = (n) => { const p = String(n || "").trim().split(/\s+/); return titulo(p.length >= 3 ? p.slice(2).join(" ") : p[p.length - 1]); };
+  const iniciales = (n) => { const p = String(n || "").trim().split(/\s+/); const pila = p.length >= 3 ? p[2] : p[p.length - 1]; return ((pila || "")[0] || "") + ((p[0] || "")[0] || ""); };
+  const fecha = (d) => new Date(d).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" });
+  const tam = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");
+  function claseTipo(f) {
+    f = (f || "").toLowerCase();
+    if (f === "pdf") return ["pdf", "PDF"];
+    if (["doc", "docx", "odt", "rtf"].includes(f)) return ["word", "W"];
+    if (["xls", "xlsx", "ods"].includes(f)) return ["excel", "X"];
+    if (["ppt", "pptx", "odp"].includes(f)) return ["ppt", "P"];
+    return ["otro", (f || "doc").toUpperCase().slice(0, 4)];
+  }
+
+  let tAviso;
+  function aviso(texto, ms = 0) {
+    const a = $("aviso");
+    a.textContent = texto; a.hidden = false;
+    clearTimeout(tAviso);
+    if (ms) tAviso = setTimeout(() => (a.hidden = true), ms);
+  }
+  const quitarAviso = () => { $("aviso").hidden = true; };
+
+  async function api(ruta, opciones = {}) {
+    const headers = { ...(opciones.headers || {}) };
+    if (sesion?.token) headers.Authorization = "Bearer " + sesion.token;
+    if (opciones.body && !(opciones.body instanceof FormData)) {
+      headers["Content-Type"] = "application/json";
+      opciones.body = JSON.stringify(opciones.body);
+    }
+    const lento = setTimeout(() => aviso("⏳ Despertando el servidor… puede tardar hasta un minuto."), 3500);
+    let r;
+    try {
+      r = await fetch(API + ruta, { ...opciones, headers });
+    } catch {
+      throw new Error("No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.");
+    } finally {
+      clearTimeout(lento); quitarAviso();
+    }
+    const datos = await r.json().catch(() => ({}));
+    if (r.status === 401 && sesion) {
+      salir();
+      aviso(datos.mensaje || "Tu sesión venció. Entra de nuevo.", 5000);
+      throw new Error(datos.mensaje || "Sesión vencida");
+    }
+    if (!r.ok) throw new Error(datos.mensaje || "Error " + r.status);
+    return datos;
+  }
+
+  function subir(archivo, tipo, alProgreso) {
+    return new Promise((resolve, reject) => {
+      const fd = new FormData();
+      fd.append("tipo", tipo);
+      fd.append("archivo", archivo);
+      const x = new XMLHttpRequest();
+      x.open("POST", API + "/api/archivos");
+      x.setRequestHeader("Authorization", "Bearer " + sesion.token);
+      x.upload.onprogress = (e) => e.lengthComputable && alProgreso(e.loaded / e.total);
+      x.onload = () => {
+        let d = {}; try { d = JSON.parse(x.responseText); } catch {}
+        if (x.status === 401) { salir(); aviso("Tu sesión venció. Entra de nuevo.", 5000); }
+        x.status >= 200 && x.status < 300 ? resolve(d) : reject(new Error(d.mensaje || "Error " + x.status));
+      };
+      x.onerror = () => reject(new Error("Se perdió la conexión al subir."));
+      x.send(fd);
+    });
+  }
+
+  // ---------- Vistas ----------
+  function mostrar(v) {
+    ["vLogin", "vEst", "vDoc"].forEach((id) => ($(id).hidden = id !== v));
+    window.scrollTo(0, 0);
+  }
+  function salir() { guardarSesion(null); mostrar("vLogin"); }
+  $("eSalir").onclick = salir;
+  $("dSalir").onclick = salir;
+
+  // Pestañas de ingreso
+  $("tabEst").onclick = () => { $("tabEst").classList.add("activo"); $("tabDoc").classList.remove("activo"); $("fEst").hidden = false; $("fDoc").hidden = true; };
+  $("tabDoc").onclick = () => { $("tabDoc").classList.add("activo"); $("tabEst").classList.remove("activo"); $("fDoc").hidden = false; $("fEst").hidden = true; };
+
+  async function enviarLogin(form, msg, ruta, cuerpo) {
+    const b = form.querySelector("button[type=submit]");
+    b.disabled = true; msg.className = "msg"; msg.textContent = "Entrando…";
+    try {
+      const d = await api(ruta, { method: "POST", body: cuerpo });
+      guardarSesion(d); msg.textContent = ""; form.reset();
+      iniciar();
+    } catch (e) {
+      msg.className = "msg error"; msg.textContent = e.message;
+    } finally { b.disabled = false; }
+  }
+  $("fEst").onsubmit = (e) => { e.preventDefault(); enviarLogin($("fEst"), $("mEst"), "/api/login/estudiante", { documento: $("inDoc").value }); };
+  $("fDoc").onsubmit = (e) => { e.preventDefault(); enviarLogin($("fDoc"), $("mDoc"), "/api/login/docente", { usuario: $("inUsu").value, clave: $("inClave").value }); };
+
+  // ---------- Pintar archivos ----------
+  let fotosVisor = [];
+  function pintarBitacoras(cont, lista, puedeBorrar, alBorrar) {
+    if (!lista.length) {
+      cont.innerHTML = `<div class="vacio"><span class="ico">🗒️</span>Todavía no hay bitácoras.</div>`;
+      return;
+    }
+    cont.innerHTML = lista.map((a) => {
+      const [cls, et] = claseTipo(a.formato);
+      return `<div class="item">
+        <div class="tipo ${cls}">${esc(et)}</div>
+        <div class="info"><div class="nombre" title="${esc(a.nombre)}">${esc(a.nombre)}</div>
+          <div class="meta">${fecha(a.creado)} · ${tam(a.bytes || 0)}</div></div>
+        <div class="acc">
+          <a class="btn mini claro" href="${esc(a.url)}" target="_blank" rel="noopener">Abrir</a>
+          ${puedeBorrar ? `<button class="btn mini peligro" data-id="${a.id}" type="button">Borrar</button>` : ""}
+        </div></div>`;
+    }).join("");
+    cont.querySelectorAll("button[data-id]").forEach((b) => (b.onclick = () => borrar(b.dataset.id, lista.find((x) => x.id == b.dataset.id)?.nombre, alBorrar)));
+  }
+  function pintarFotos(cont, lista, puedeBorrar, alBorrar) {
+    if (!lista.length) {
+      cont.innerHTML = `<div class="vacio" style="grid-column:1/-1"><span class="ico">🌱</span>Todavía no hay fotos.</div>`;
+      return;
+    }
+    cont.innerHTML = lista.map((a, i) => `<div class="foto" data-i="${i}">
+        <img src="${esc(a.miniatura)}" alt="${esc(a.nombre)}" loading="lazy" />
+        <div class="fecha">${fecha(a.creado)}</div>
+        ${puedeBorrar ? `<button class="borrar" data-id="${a.id}" type="button" title="Borrar foto">🗑</button>` : ""}
+      </div>`).join("");
+    cont.querySelectorAll(".foto").forEach((f) => (f.onclick = (e) => {
+      if (e.target.closest(".borrar")) return;
+      abrirVisor(lista, +f.dataset.i);
+    }));
+    cont.querySelectorAll(".borrar").forEach((b) => (b.onclick = () => borrar(b.dataset.id, "esta foto", alBorrar)));
+  }
+  async function borrar(id, nombre, alBorrar) {
+    if (!confirm(`¿Seguro que quieres borrar "${nombre}"? No se puede recuperar.`)) return;
+    try { await api("/api/archivos/" + id, { method: "DELETE" }); aviso("🗑️ Archivo borrado", 2500); alBorrar(); }
+    catch (e) { aviso("⚠️ " + e.message, 5000); }
+  }
+
+  // ---------- Visor de fotos ----------
+  let iVisor = 0;
+  function abrirVisor(lista, i) { fotosVisor = lista; iVisor = i; pintarVisor(); $("visor").hidden = false; }
+  function pintarVisor() {
+    const a = fotosVisor[iVisor];
+    $("vImg").src = a.url; $("vImg").alt = a.nombre;
+    $("vPie").textContent = `${a.nombre} · ${fecha(a.creado)}  (${iVisor + 1} de ${fotosVisor.length})`;
+    $("vAnt").hidden = $("vSig").hidden = fotosVisor.length < 2;
+  }
+  const moverVisor = (d) => { iVisor = (iVisor + d + fotosVisor.length) % fotosVisor.length; pintarVisor(); };
+  $("vCerrar").onclick = () => ($("visor").hidden = true);
+  $("vAnt").onclick = () => moverVisor(-1);
+  $("vSig").onclick = () => moverVisor(1);
+  $("visor").onclick = (e) => { if (e.target === $("visor")) $("visor").hidden = true; };
+  document.addEventListener("keydown", (e) => {
+    if ($("visor").hidden) return;
+    if (e.key === "Escape") $("visor").hidden = true;
+    if (e.key === "ArrowLeft") moverVisor(-1);
+    if (e.key === "ArrowRight") moverVisor(1);
+  });
+
+  // ---------- Vista estudiante ----------
+  async function cargarEstudiante() {
+    try {
+      const d = await api("/api/archivos");
+      pintarBitacoras($("eBit"), d.bitacoras, true, cargarEstudiante);
+      pintarFotos($("eFot"), d.fotos, true, cargarEstudiante);
+    } catch (e) { if (sesion) aviso("⚠️ " + e.message, 5000); }
+  }
+
+  async function subirVarios(archivos, tipo, contProg) {
+    for (const archivo of archivos) {
+      const fila = document.createElement("div");
+      fila.className = "prog";
+      fila.innerHTML = `<div class="linea"><span class="nom">${esc(archivo.name)}</span><span class="pct">0%</span></div><div class="barra-p"><i></i></div>`;
+      contProg.prepend(fila);
+      if (archivo.size > MAX_MB * 1048576) {
+        fila.classList.add("error");
+        fila.querySelector(".pct").textContent = `pesa más de ${MAX_MB} MB`;
+        continue;
+      }
+      try {
+        await subir(archivo, tipo, (p) => {
+          fila.querySelector(".pct").textContent = Math.round(p * 100) + "%";
+          fila.querySelector("i").style.width = p * 100 + "%";
+        });
+        fila.querySelector(".pct").textContent = "✅ listo";
+        setTimeout(() => fila.remove(), 2500);
+        cargarEstudiante();
+      } catch (e) {
+        fila.classList.add("error");
+        fila.querySelector(".pct").textContent = e.message;
+        if (!sesion) return;
+      }
+    }
+  }
+
+  document.querySelectorAll(".zona").forEach((z) => {
+    const tipo = z.dataset.tipo;
+    const prog = tipo === "foto" ? $("pFot") : $("pBit");
+    const input = z.querySelector("input");
+    input.onchange = () => { const fs = [...input.files]; input.value = ""; if (fs.length) subirVarios(fs, tipo, prog); };
+    z.addEventListener("dragover", (e) => { e.preventDefault(); z.classList.add("encima"); });
+    z.addEventListener("dragleave", () => z.classList.remove("encima"));
+    z.addEventListener("drop", (e) => {
+      e.preventDefault(); z.classList.remove("encima");
+      const fs = [...e.dataTransfer.files];
+      if (fs.length) subirVarios(fs, tipo, prog);
+    });
+  });
+
+  // ---------- Vista docente ----------
+  let estudiantes = [];
+  async function cargarDocente() {
+    try {
+      const d = await api("/api/estudiantes");
+      estudiantes = d.estudiantes;
+      $("sEst").textContent = estudiantes.length;
+      $("sBit").textContent = estudiantes.reduce((s, e) => s + e.bitacoras, 0);
+      $("sFot").textContent = estudiantes.reduce((s, e) => s + e.fotos, 0);
+      pintarEstudiantes();
+    } catch (e) { if (sesion) aviso("⚠️ " + e.message, 5000); }
+  }
+  function pintarEstudiantes() {
+    const q = $("buscar").value.trim().toLowerCase();
+    const lista = estudiantes.filter((e) => !q || e.nombre.toLowerCase().includes(q) || e.documento.includes(q));
+    $("dEsts").innerHTML = lista.length ? lista.map((e) => `
+      <button class="est" type="button" data-doc="${esc(e.documento)}">
+        <div class="avatar">${esc(iniciales(e.nombre))}</div>
+        <div>
+          <div class="n">${esc(titulo(e.nombre))}</div>
+          <div class="d">Doc. ${esc(e.documento)}</div>
+          <div class="c"><span class="${e.bitacoras ? "" : "cero"}">📄 ${e.bitacoras}</span> &nbsp; <span class="${e.fotos ? "" : "cero"}">📷 ${e.fotos}</span>
+          ${e.ultimo ? `<span class="d"> · ${new Date(e.ultimo).toLocaleDateString("es-CO", { day: "numeric", month: "short" })}</span>` : ""}</div>
+        </div>
+      </button>`).join("") : `<div class="vacio" style="grid-column:1/-1">No hay estudiantes con esa búsqueda.</div>`;
+    $("dEsts").querySelectorAll(".est").forEach((b) => (b.onclick = () => abrirDetalle(b.dataset.doc)));
+  }
+  $("buscar").oninput = pintarEstudiantes;
+
+  let docDetalle = null;
+  async function abrirDetalle(doc) {
+    docDetalle = doc;
+    const e = estudiantes.find((x) => x.documento === doc);
+    $("detAv").textContent = iniciales(e.nombre);
+    $("detNom").textContent = titulo(e.nombre);
+    $("detDoc").textContent = "Documento " + e.documento;
+    $("detBit").innerHTML = $("detFot").innerHTML = `<div class="vacio" style="grid-column:1/-1">Cargando…</div>`;
+    $("dLista").hidden = true; $("dDetalle").hidden = false; window.scrollTo(0, 0);
+    await cargarDetalle();
+  }
+  async function cargarDetalle() {
+    try {
+      const d = await api("/api/archivos?documento=" + encodeURIComponent(docDetalle));
+      $("detBitN").textContent = d.bitacoras.length === 1 ? "1 bitácora" : `${d.bitacoras.length} bitácoras`;
+      $("detFotN").textContent = d.fotos.length === 1 ? "1 foto" : `${d.fotos.length} fotos`;
+      pintarBitacoras($("detBit"), d.bitacoras, true, cargarDetalle);
+      pintarFotos($("detFot"), d.fotos, true, cargarDetalle);
+    } catch (e) { if (sesion) aviso("⚠️ " + e.message, 5000); }
+  }
+  $("dVolver").onclick = () => { $("dDetalle").hidden = true; $("dLista").hidden = false; cargarDocente(); };
+
+  $("bNuevo").onclick = () => { $("fNuevo").hidden = !$("fNuevo").hidden; if (!$("fNuevo").hidden) $("nDoc").focus(); };
+  $("fNuevo").onsubmit = async (e) => {
+    e.preventDefault();
+    const m = $("mNuevo");
+    try {
+      await api("/api/estudiantes", { method: "POST", body: { documento: $("nDoc").value, nombre: $("nNom").value } });
+      m.className = "msg ok"; m.textContent = "✅ Estudiante agregado.";
+      $("fNuevo").reset(); cargarDocente();
+    } catch (err) { m.className = "msg error"; m.textContent = err.message; }
+  };
+
+  // ---------- Inicio ----------
+  function iniciar() {
+    if (!sesion?.token) return mostrar("vLogin");
+    if (sesion.rol === "estudiante") {
+      $("eHola").textContent = `Hola, ${nombrePila(sesion.nombre)} 👋`;
+      $("eDoc").textContent = `${titulo(sesion.nombre)} · Doc. ${sesion.documento}`;
+      mostrar("vEst");
+      cargarEstudiante();
+    } else {
+      $("dHola").textContent = `Panel docente · ${sesion.nombre || "Docente"}`;
+      $("dDetalle").hidden = true; $("dLista").hidden = false;
+      mostrar("vDoc");
+      cargarDocente();
+    }
+  }
+  iniciar();
+})();
+</script>
+</body>
+</html>

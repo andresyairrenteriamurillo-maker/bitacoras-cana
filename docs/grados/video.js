@@ -3,8 +3,25 @@
 (() => {
   const API = ((window.CONFIG || {}).API_URL || "").replace(/\/+$/, "");
   const $ = (id) => document.getElementById(id);
-  const W = 1280, H = 720, FPS = 30, FUNDIDO = 0.9;
+  const W = 1280, H = 720, FPS = 30, FUNDIDO = 1.2;
   const CLAVE_TOKEN = "grados2026_video";
+
+  // Fuentes elegantes para la intro (Cinzel y Cormorant Garamond, de Google Fonts)
+  const F_TITULO = "Cinzel, 'Trajan Pro', Georgia, serif";
+  const F_SUB = "'Cormorant Garamond', Garamond, Georgia, serif";
+  try {
+    const l = document.createElement("link"); l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=Cormorant+Garamond:ital,wght@1,600&display=swap";
+    document.head.appendChild(l);
+  } catch {}
+  async function cargarFuentes() {
+    try {
+      await Promise.race([
+        Promise.all(["800 96px Cinzel", "500 24px Cinzel", "italic 600 46px 'Cormorant Garamond'"].map((f) => document.fonts.load(f))),
+        new Promise((ok) => setTimeout(ok, 4000)),
+      ]);
+    } catch {}
+  }
 
   const FRASES = [
     "Cada día en estas aulas\nnos hizo un poco más grandes.",
@@ -171,9 +188,10 @@
   const facil = (x) => x * x * (3 - 2 * x);
   const lim = (x) => Math.max(0, Math.min(1, x));
 
-  function fondoAzul(c, t) {
+  function fondoAzul(c, t, negro = false) {
     const g = c.createRadialGradient(W / 2, H * 0.3, 50, W / 2, H / 2, W * 0.8);
-    g.addColorStop(0, "#1d4f86"); g.addColorStop(0.5, "#123d6b"); g.addColorStop(1, "#08162b");
+    if (negro) { g.addColorStop(0, "#1c1a16"); g.addColorStop(0.5, "#0d0c0a"); g.addColorStop(1, "#000000"); }
+    else { g.addColorStop(0, "#1d4f86"); g.addColorStop(0.5, "#123d6b"); g.addColorStop(1, "#08162b"); }
     c.fillStyle = g; c.fillRect(0, 0, W, H);
     // Partículas doradas que suben
     const r = azar(7);
@@ -192,22 +210,98 @@
     texto.split("\n").forEach((l, k, arr) => c.fillText(l, W / 2, y + (k - (arr.length - 1) / 2) * tam * 1.25));
     c.restore();
   }
+  function textoDorado(c, texto, y, tam, fuente, peso, alpha, espaciado = 0) {
+    c.save(); c.globalAlpha = alpha; c.textAlign = "center"; c.textBaseline = "middle";
+    c.font = `${peso} ${tam}px ${fuente}`;
+    try { c.letterSpacing = espaciado + "px"; } catch {}
+    const g = c.createLinearGradient(0, y - tam / 2, 0, y + tam / 2);
+    g.addColorStop(0, "#fff3c4"); g.addColorStop(0.45, "#e9c46a"); g.addColorStop(0.55, "#c9962b"); g.addColorStop(1, "#f3d98b");
+    // Contorno oscuro y sombra para que se lea bien
+    c.shadowColor = "rgba(0,0,0,0.9)"; c.shadowBlur = 16; c.shadowOffsetY = 3;
+    c.lineJoin = "round"; c.lineWidth = Math.max(2, tam * 0.06); c.strokeStyle = "#000";
+    c.strokeText(texto, W / 2, y);
+    c.shadowColor = "rgba(233,196,106,0.35)"; c.shadowBlur = 22; c.shadowOffsetY = 0;
+    c.fillStyle = g; c.fillText(texto, W / 2, y);
+    c.restore();
+  }
+  // Transiciones premium: se alternan entre varios estilos
+  function destello(c, x, y, a) {
+    const g = c.createRadialGradient(x, y, 0, x, y, W * 0.7);
+    g.addColorStop(0, `rgba(255,236,180,${0.45 * a})`); g.addColorStop(0.4, `rgba(233,196,106,${0.2 * a})`); g.addColorStop(1, "rgba(233,196,106,0)");
+    c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
+  }
+  function transicion(c, k, p, viejo, nuevo) {
+    const e = facil(lim(p));
+    const estilo = k === 1 ? 0 : (k * 7) % 5; // la primera (después de la intro) siempre es un fundido suave
+    if (estilo === 0) { // Fundido con acercamiento suave
+      viejo();
+      c.save(); c.globalAlpha = e; c.translate(W / 2, H / 2); const s = 1.06 - 0.06 * e; c.scale(s, s); c.translate(-W / 2, -H / 2); nuevo(); c.restore();
+    } else if (estilo === 1) { // Círculo que se abre con aro dorado
+      viejo();
+      const R = Math.hypot(W, H) / 2 * e;
+      c.save(); c.beginPath(); c.arc(W / 2, H / 2, R, 0, Math.PI * 2); c.clip(); nuevo(); c.restore();
+      c.save(); c.globalAlpha = 1 - e * 0.6; c.strokeStyle = "#e9c46a"; c.lineWidth = 6; c.shadowColor = "#fff1bf"; c.shadowBlur = 25;
+      c.beginPath(); c.arc(W / 2, H / 2, R, 0, Math.PI * 2); c.stroke(); c.restore();
+    } else if (estilo === 2) { // Cortina diagonal con línea de luz dorada
+      viejo();
+      const d = -H + (W + 2 * H) * e;
+      c.save(); c.beginPath(); c.moveTo(0, 0); c.lineTo(d, 0); c.lineTo(d - H, H); c.lineTo(0, H); c.closePath(); c.clip(); nuevo(); c.restore();
+      c.save(); c.strokeStyle = "#f6dc8a"; c.lineWidth = 5; c.shadowColor = "#fff1bf"; c.shadowBlur = 30;
+      c.beginPath(); c.moveTo(d, 0); c.lineTo(d - H, H); c.stroke(); c.restore();
+    } else if (estilo === 3) { // Destello de luz dorada
+      if (e < 0.5) viejo(); else nuevo();
+      if (e >= 0.35 && e <= 0.65) { c.save(); c.globalAlpha = 1 - Math.abs(e - 0.5) / 0.15; (e < 0.5 ? nuevo : viejo)(); c.restore(); }
+      destello(c, W / 2, H / 2, Math.sin(Math.PI * e));
+    } else { // Deslizamiento elegante con profundidad
+      c.save(); c.translate(-W * 0.25 * e, 0); c.globalAlpha = 1; viejo(); c.restore();
+      c.save(); c.fillStyle = `rgba(0,0,0,${0.5 * e})`; c.fillRect(0, 0, W, H); c.restore();
+      c.save(); c.translate(W * (1 - e), 0); c.shadowColor = "rgba(0,0,0,0.8)"; nuevo(); c.restore();
+      c.save(); c.globalAlpha = Math.sin(Math.PI * e) * 0.9; c.fillStyle = "#e9c46a"; c.fillRect(W * (1 - e) - 3, 0, 3, H); c.restore();
+    }
+  }
   function dibujarIntro(c, lt, o, escudo) {
-    fondoAzul(c, lt);
+    fondoAzul(c, lt, true);
     const a1 = facil(lim(lt / 1.4)), a2 = facil(lim((lt - 1) / 1.2)), a3 = facil(lim((lt - 1.8) / 1.2));
     if (escudo) {
       const s = 150 * (0.85 + 0.15 * a1);
       c.save(); c.globalAlpha = a1;
-      c.beginPath(); c.arc(W / 2, 190, s * 0.62, 0, Math.PI * 2); c.fillStyle = "#fff"; c.fill();
-      c.lineWidth = 5; c.strokeStyle = "#e3b23c"; c.stroke(); c.clip();
+      c.shadowColor = "rgba(233,196,106,0.45)"; c.shadowBlur = 30;
+      c.beginPath(); c.arc(W / 2, 180, s * 0.62, 0, Math.PI * 2); c.fillStyle = "#fff"; c.fill();
+      c.shadowBlur = 0; c.lineWidth = 6; c.strokeStyle = "#d4a537"; c.stroke(); c.clip();
       const r = escudo.width / escudo.height, h = s * 1.05, w = h * r;
-      c.drawImage(escudo, W / 2 - w / 2, 190 - h / 2, w, h); c.restore();
+      c.drawImage(escudo, W / 2 - w / 2, 180 - h / 2, w, h); c.restore();
     }
-    textoCentrado(c, o.titulo, 365, 92, "#ffffff", "800", a2);
-    textoCentrado(c, o.subtitulo, 455, 38, "#f6dc8a", "600", a3);
-    c.save(); c.globalAlpha = a3; c.strokeStyle = "#e3b23c"; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(W / 2 - 160 * a3, 505); c.lineTo(W / 2 + 160 * a3, 505); c.stroke(); c.restore();
-    textoCentrado(c, "Institución Educativa Rural Santiago de la Selva", 545, 24, "#ffffff", "500", a3 * 0.85);
+    textoDorado(c, o.titulo, 360, 96, F_TITULO, "800", a2, 4);
+    textoDorado(c, o.subtitulo, 450, 46, F_SUB, "italic 600", a3);
+    c.save(); c.globalAlpha = a3; c.strokeStyle = "#d4a537"; c.lineWidth = 1.5;
+    const L = 190 * a3;
+    c.beginPath(); c.moveTo(W / 2 - L, 500); c.lineTo(W / 2 - 12, 500); c.moveTo(W / 2 + 12, 500); c.lineTo(W / 2 + L, 500); c.stroke();
+    c.fillStyle = "#e9c46a"; c.beginPath(); c.moveTo(W / 2, 493); c.lineTo(W / 2 + 7, 500); c.lineTo(W / 2, 507); c.lineTo(W / 2 - 7, 500); c.fill();
+    c.restore();
+    textoDorado(c, "INSTITUCIÓN EDUCATIVA RURAL SANTIAGO DE LA SELVA", 545, 24, F_TITULO, "500", a3, 2);
+  }
+  // Marco: borde dorado degradado, filete azul marino, línea dorada fina y esquinas con adorno
+  function marcoElegante(c, x, y, w, h, img) {
+    const B = 14, G = 3; // grosor del marco dorado y del filete azul
+    c.save();
+    c.shadowColor = "rgba(0,0,0,0.7)"; c.shadowBlur = 45; c.shadowOffsetY = 10;
+    const oro = c.createLinearGradient(x - B, y - B, x + w + B, y + h + B);
+    oro.addColorStop(0, "#f8e7a8"); oro.addColorStop(0.25, "#c9962b"); oro.addColorStop(0.5, "#fff1bf");
+    oro.addColorStop(0.75, "#b9851f"); oro.addColorStop(1, "#f1d27a");
+    c.fillStyle = oro; c.fillRect(x - B - G, y - B - G, w + 2 * (B + G), h + 2 * (B + G));
+    c.restore();
+    c.fillStyle = "#0b2346"; c.fillRect(x - G - 2, y - G - 2, w + 2 * (G + 2), h + 2 * (G + 2));
+    c.drawImage(img, x, y, w, h);
+    c.save();
+    c.strokeStyle = "rgba(255,241,191,0.9)"; c.lineWidth = 1.2;
+    c.strokeRect(x - B - G + 4.5, y - B - G + 4.5, w + 2 * (B + G) - 9, h + 2 * (B + G) - 9);
+    c.strokeStyle = "rgba(120,80,10,0.6)"; c.lineWidth = 1;
+    c.strokeRect(x - G - 2.5, y - G - 2.5, w + 2 * (G + 2.5), h + 2 * (G + 2.5));
+    // Rombos dorados en las esquinas
+    c.fillStyle = "#fff1bf"; c.strokeStyle = "#8a6114"; c.lineWidth = 1;
+    const r = 9, esq = [[x - B / 2 - G, y - B / 2 - G], [x + w + B / 2 + G, y - B / 2 - G], [x - B / 2 - G, y + h + B / 2 + G], [x + w + B / 2 + G, y + h + B / 2 + G]];
+    for (const [cx, cy] of esq) { c.beginPath(); c.moveTo(cx, cy - r); c.lineTo(cx + r, cy); c.lineTo(cx, cy + r); c.lineTo(cx - r, cy); c.closePath(); c.fill(); c.stroke(); }
+    c.restore();
   }
   function dibujarFoto(c, lt, dur, img, info, indice, conAutor) {
     c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
@@ -219,12 +313,11 @@
     c.drawImage(img, (W - img.width * cov) / 2, (H - img.height * cov) / 2, img.width * cov, img.height * cov);
     c.restore(); c.filter = "none";
     // Foto principal con zoom suave (efecto Ken Burns)
-    const cont = Math.min((W * 0.92) / img.width, (H * 0.88) / img.height);
+    const cont = Math.min((W * 0.84) / img.width, (H * 0.78) / img.height);
     const zoom = indice % 2 ? 1.1 - 0.1 * p : 1 + 0.1 * p;
     const w = img.width * cont * zoom, h = img.height * cont * zoom;
     const dx = (indice % 3 - 1) * 18 * (p - 0.5);
-    c.save(); c.shadowColor = "rgba(0,0,0,0.55)"; c.shadowBlur = 40;
-    c.drawImage(img, (W - w) / 2 + dx, (H - h) / 2, w, h); c.restore();
+    marcoElegante(c, (W - w) / 2 + dx, (H - h) / 2, w, h, img);
     // Viñeta
     const v = c.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.75);
     v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.45)");
@@ -293,8 +386,11 @@
       const imgs = await cargarTodas(fotosVideo, (h, n) => estado(`Cargando fotos ${h} de ${n}…`, (h / n) * 0.15));
       if (cancelado) throw new Error("cancelado");
       const validas = fotosVideo.map((f, k) => ({ f, img: imgs[k] })).filter((x) => x.img);
+      // Orden aleatorio (cambia cada vez que se genera)
+      for (let i = validas.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [validas[i], validas[j]] = [validas[j], validas[i]]; }
       if (!validas.length) throw new Error("No se pudieron cargar las fotos.");
       const escudo = await cargarImagen("../img/escudo.png");
+      await cargarFuentes();
       const o = {
         titulo: $("vTitulo").value.trim() || "Grados 2026",
         subtitulo: $("vSubtitulo").value.trim() || "Promoción Once",
@@ -330,10 +426,8 @@
           else dibujarCreditos(c, lt, p.dur, o, autores, escudo);
         };
         const lt = t - partes[k].ini;
-        if (k > 0 && lt < FUNDIDO) {
-          pinta(k - 1, partes[k - 1].dur + lt);
-          c.save(); c.globalAlpha = facil(lt / FUNDIDO); pinta(k, lt); c.restore();
-        } else pinta(k, lt);
+        if (k > 0 && lt < FUNDIDO) transicion(c, k, lt / FUNDIDO, () => pinta(k - 1, partes[k - 1].dur + lt), () => pinta(k, lt));
+        else pinta(k, lt);
         // Escudo fijo arriba a la derecha durante fotos y frases (en intro y créditos ya aparece grande)
         const tipo = partes[k].tipo;
         if (escudo && (tipo === "foto" || tipo === "frase")) {

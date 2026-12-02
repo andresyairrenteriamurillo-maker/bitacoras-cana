@@ -334,6 +334,18 @@
           pinta(k - 1, partes[k - 1].dur + lt);
           c.save(); c.globalAlpha = facil(lt / FUNDIDO); pinta(k, lt); c.restore();
         } else pinta(k, lt);
+        // Escudo fijo arriba a la derecha durante fotos y frases (en intro y créditos ya aparece grande)
+        const tipo = partes[k].tipo;
+        if (escudo && (tipo === "foto" || tipo === "frase")) {
+          const h = 92, w = h * (escudo.width / escudo.height);
+          const prev = partes[k - 1], entrando = prev && (prev.tipo === "intro") && lt < FUNDIDO;
+          const sig = partes[k + 1], saliendo = sig && sig.tipo === "creditos" && lt > partes[k].dur - FUNDIDO;
+          c.save();
+          c.globalAlpha = 0.92 * (entrando ? facil(lt / FUNDIDO) : 1) * (saliendo ? 1 - facil((lt - partes[k].dur + FUNDIDO) / FUNDIDO) : 1);
+          c.shadowColor = "rgba(0,0,0,0.6)"; c.shadowBlur = 14;
+          c.drawImage(escudo, W - w - 28, 24, w, h);
+          c.restore();
+        }
       };
 
       dibujar(0);
